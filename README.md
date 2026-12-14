@@ -189,11 +189,9 @@ and decode it with `node tools/bplist.js in.plist out.json`.
 
 MIT
 
-## Spotify: play a specific artist or song
+## Spotify: play an artist, song or mood
 
-Spotify has no Shortcuts action that plays a search, and its Web API needs Premium. Jarvis
-looks the artist up on Wikidata (which stores Spotify artist IDs), reads the top songs from the
-artist's public Spotify embed page, and opens the song you named, or their most popular song.
-Opening a song link starts playback. If any step finds nothing, it opens Spotify's search page.
-Songs outside the top 10 are looked up on their album (when Wikidata has it); otherwise the search page opens. "Play some music" uses
-Spotify's own Play Radio action.
+Jarvis uses Spotify's own **Create a Playlist** action: it builds a playlist from what you
+asked for ("Slipknot", "Moskau by Dschinghis Khan", "Wheels on the Bus", "90s nu metal") and
+starts playing it right away. "Play some music" uses Spotify's **Play Radio** action. Without
+Spotify, Jarvis opens an Apple Music search.
