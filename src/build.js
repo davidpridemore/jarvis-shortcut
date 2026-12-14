@@ -196,7 +196,7 @@ act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableNa
 // Claude only when it's installed and the phone is online (no external IP = offline; asking Claude offline would stop the shortcut)
 const ipU = U(); act('is.workflow.actions.getipaddress', { WFIPAddressSourceOption: 'External', WFIPAddressTypeOption: 'IPv4', UUID: ipU });
 const gOn = ifStart(out(ipU, 'Current IP Address'), HAS_VALUE);
-const gCl = ifStart(variable('Apps'), CONTAINS, 'Claude');
+const gCl = ifStart(text(variable('Apps')), CONTAINS, 'Claude');
 const claudeU = U();
 act('com.anthropic.claude.ClaudeAppIntentsExtension', {
   message: tok(promptT),
@@ -209,7 +209,7 @@ ifEnd(gOn);
 // fallback: no usable JSON from Claude (offline, not installed, or bad reply) -> on-device Locally AI, if installed
 const chkU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(variable('Reply')), UUID: chkU });
 const gFb = ifStart(out(chkU, 'Dictionary', key('action')), NO_VALUE);
-const gLo = ifStart(variable('Apps'), CONTAINS, 'Locally');
+const gLo = ifStart(text(variable('Apps')), CONTAINS, 'Locally');
 const locU = U();
 act('app.locallyai.Locally.AskLocallyIntent', {
   ShowWhenRun: false,
@@ -473,7 +473,7 @@ ifEnd(g);
 // open: any URL Claude builds (calls, FaceTime, maps, Spotify, WhatsApp, websites, apps)
 g = ifStart(ACTION, IS, 'music');
 const muU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('query')), UUID: muU });
-const gSp = ifStart(variable('Apps'), CONTAINS, 'Spotify');
+const gSp = ifStart(text(variable('Apps')), CONTAINS, 'Spotify');
 act('is.workflow.actions.openurl', { WFInput: tok('spotify:search:', out(muU, 'URL Encoded Text')) });
 ifElse(gSp);
 act('is.workflow.actions.openurl', { WFInput: tok('https://music.apple.com/search?term=', out(muU, 'URL Encoded Text')) });
@@ -482,7 +482,7 @@ act('is.workflow.actions.exit', {});
 ifEnd(g);
 g = ifStart(ACTION, IS, 'directions');
 const drU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('place')), UUID: drU });
-const gGm = ifStart(variable('Apps'), CONTAINS, 'Google Maps');
+const gGm = ifStart(text(variable('Apps')), CONTAINS, 'Google Maps');
 act('is.workflow.actions.openurl', { WFInput: tok('comgooglemaps://?daddr=', out(drU, 'URL Encoded Text'), '&directionsmode=', D('mode')) });
 ifElse(gGm);
 act('is.workflow.actions.openurl', { WFInput: tok('maps://?daddr=', out(drU, 'URL Encoded Text')) });
@@ -491,7 +491,7 @@ act('is.workflow.actions.exit', {});
 ifEnd(g);
 g = ifStart(ACTION, IS, 'map');
 const mpU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('place')), UUID: mpU });
-const gGm2 = ifStart(variable('Apps'), CONTAINS, 'Google Maps');
+const gGm2 = ifStart(text(variable('Apps')), CONTAINS, 'Google Maps');
 act('is.workflow.actions.openurl', { WFInput: tok('comgooglemaps://?q=', out(mpU, 'URL Encoded Text')) });
 ifElse(gGm2);
 act('is.workflow.actions.openurl', { WFInput: tok('maps://?q=', out(mpU, 'URL Encoded Text')) });
@@ -587,7 +587,7 @@ g = ifStart(ACTION, IS, 'findcar');
 const fcarU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-parked.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: fcarU });
 const CAR = out(fcarU, 'File');
 const gCar = ifStart(CAR, HAS_VALUE);
-const gGm3 = ifStart(variable('Apps'), CONTAINS, 'Google Maps');
+const gGm3 = ifStart(text(variable('Apps')), CONTAINS, 'Google Maps');
 act('is.workflow.actions.openurl', { WFInput: tok('comgooglemaps://?daddr=', text(CAR), '&directionsmode=walking') });
 ifElse(gGm3);
 act('is.workflow.actions.openurl', { WFInput: tok('maps://?daddr=', text(CAR), '&dirflg=w') });
