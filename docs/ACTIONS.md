@@ -37,7 +37,7 @@ Status:
 | `park` | — | Saves your location to `jarvis-parked.txt` in the Shortcuts folder | Untested |
 | `findcar` | — | Walking directions in Google Maps to the saved spot | Untested |
 | `radio` | — | Spotify "Play Radio": starts a station from your listening | Example |
-| `music` | query | Web search for a Spotify song link and opens it (starts playing); else Spotify search; Apple Music if no Spotify | Untested |
+| `music` | artist, song, query | Finds the artist on Wikidata, plays the named or top song on Spotify; else Spotify search; Apple Music if no Spotify | Untested |
 | `directions` | place, mode | Google Maps directions | Works |
 | `map` | place | Google Maps search | Works |
 | `open` | url | Opens any link or app URL scheme | Works |

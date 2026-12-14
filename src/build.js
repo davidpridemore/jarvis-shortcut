@@ -94,8 +94,8 @@ function TEST_CASES(C) {
     j('36 Remember parking', '"action":"park",' + say('Parking spot saved.')),
     j('37 Find car', '"action":"findcar",' + say('Taking you to your car.')),
     j('38b Spotify radio', '"action":"radio",' + say('Playing your Spotify radio.')),
-    j('38d Spotify song', '"action":"music","query":"Twilight of the Thunder God Amon Amarth",' + say('Playing Twilight of the Thunder God.')),
-    j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
+    j('38d Spotify song', '"action":"music","artist":"Amon Amarth","song":"Twilight of the Thunder God","query":"Twilight of the Thunder God Amon Amarth",' + say('Playing Twilight of the Thunder God.')),
+    j('38 Music', '"action":"music","artist":"Amon Amarth","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
     j('40 Map search', '"action":"map","place":"pharmacy",' + say('Finding a pharmacy.')),
     j('41 Open link', '"action":"open","url":"https://example.com",' + say('Opening a website.')),
@@ -486,16 +486,33 @@ ifEnd(g);
 g = ifStart(ACTION, IS, 'music');
 const muU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('query')), UUID: muU });
 const gSp = ifStart(text(variable('Apps')), CONTAINS, 'Spotify');
-// Find a Spotify song link with one web search, then open it: song links start playing.
-// Spotify's own API needs Premium, so this uses DuckDuckGo. Nothing found -> Spotify's search page.
-const ddU = U(); act('is.workflow.actions.downloadurl', { WFURL: tok('https://html.duckduckgo.com/html/?q=site%3Aopen.spotify.com%2Ftrack+', out(muU, 'URL Encoded Text')), WFHTTPMethod: 'GET', UUID: ddU });
-const ddM = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: 'open\\.spotify\\.com/track/[A-Za-z0-9]{22}', text: tok(out(ddU, 'Contents of URL')), WFMatchTextCaseSensitive: true, UUID: ddM });
-const gId = ifStart(out(ddM, 'Matches'), HAS_VALUE);
-const ddF = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(ddM, 'Matches')), WFItemSpecifier: 'First Item', UUID: ddF });
-act('is.workflow.actions.openurl', { WFInput: tok('https://', out(ddF, 'Item from List')) });
-ifElse(gId);
-act('is.workflow.actions.openurl', { WFInput: tok('spotify:search:', out(muU, 'URL Encoded Text')) });
-ifEnd(gId);
+// Play a specific artist/song: Wikidata gives the artist's Spotify ID (property P1902), the artist's
+// public Spotify embed page lists their top songs, and opening a song link starts playback.
+// Any step that finds nothing falls back to Spotify's search page.
+const getText = (url, headers) => { const u = U(); act('is.workflow.actions.downloadurl', Object.assign({ WFURL: url, WFHTTPMethod: 'GET', UUID: u }, headers ? { ShowHeaders: true, WFHTTPHeaders: headers } : {})); return out(u, 'Contents of URL'); };
+const firstMatch = (pattern, input) => { const m = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: pattern, text: tok(input), WFMatchTextCaseSensitive: false, UUID: m }); return out(m, 'Matches'); };
+const spSearch = () => act('is.workflow.actions.openurl', { WFInput: tok('spotify:search:', out(muU, 'URL Encoded Text')) });
+const arE = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('artist'), ' haswbstatement:P1902'), UUID: arE });
+const wdS = getText(tok('https://www.wikidata.org/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch=', out(arE, 'URL Encoded Text')), dictField([['User-Agent', tok('JarvisShortcut/1.0 (github.com/davidpridemore/jarvis-shortcut)')]]));
+const qM = firstMatch('(?<="title":")Q[0-9]+', wdS);
+const gQ = ifStart(qM, HAS_VALUE);
+const wdC = getText(tok('https://www.wikidata.org/w/api.php?action=wbgetclaims&property=P1902&format=json&entity=', qM), dictField([['User-Agent', tok('JarvisShortcut/1.0 (github.com/davidpridemore/jarvis-shortcut)')]]));
+const aM = firstMatch('(?<="value":")[A-Za-z0-9]{22}', wdC);
+const gA = ifStart(aM, HAS_VALUE);
+const emb = getText(tok('https://open.spotify.com/embed/artist/', aM));
+const gSong = ifStart(D('song'), HAS_VALUE);
+const esU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(D('song')), WFReplaceTextFind: '([\\\\^$.|?*+()\\[\\]{}])', WFReplaceTextReplace: '\\\\$1', WFReplaceTextRegularExpression: true, UUID: esU });
+const sM = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: tok('(?<=spotify:track:)[A-Za-z0-9]{22}(?=","uid":"[^"]*","title":"', out(esU, 'Updated Text'), ')'), text: tok(emb), WFMatchTextCaseSensitive: false, UUID: sM });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(sM, 'Matches')), WFVariableName: 'TrackIds' });
+ifElse(gSong);
+act('is.workflow.actions.setvariable', { WFInput: attach(firstMatch('(?<=spotify:track:)[A-Za-z0-9]{22}', emb)), WFVariableName: 'TrackIds' });
+ifEnd(gSong);
+const gT = ifStart(variable('TrackIds'), HAS_VALUE);
+const tfU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(variable('TrackIds')), WFItemSpecifier: 'First Item', UUID: tfU });
+act('is.workflow.actions.openurl', { WFInput: tok('https://open.spotify.com/track/', out(tfU, 'Item from List')) });
+ifElse(gT); spSearch(); ifEnd(gT);
+ifElse(gA); spSearch(); ifEnd(gA);
+ifElse(gQ); spSearch(); ifEnd(gQ);
 ifElse(gSp);
 const amU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(D('query')), WFReplaceTextFind: '\\b(track|artist|album):', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: amU });
 const amE = U(); act('is.workflow.actions.urlencode', { WFInput: tok(out(amU, 'Updated Text')), UUID: amE });
