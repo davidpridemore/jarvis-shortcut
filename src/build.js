@@ -97,6 +97,7 @@ function TEST_CASES(C) {
     j('38d Spotify song', '"action":"music","query":"Twilight of the Thunder God by Amon Amarth",' + say('Playing Twilight of the Thunder God.')),
     j('46 VPN Germany', '"action":"vpn","country":"Germany",' + say('Connecting the VPN to Germany.')),
     j('47 VPN off', '"action":"vpnoff",' + say('VPN disconnected.')),
+    j('48 Move event', '"action":"editevent","title":"Jarvis test","start":"tomorrow at 11:00","end":"tomorrow at 12:00",' + say('Moving your Jarvis test event to eleven.')),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
     j('40 Map search', '"action":"map","place":"pharmacy",' + say('Finding a pharmacy.')),
@@ -270,6 +271,23 @@ act('is.workflow.actions.setvariable', { WFInput: attach(LANG), WFVariableName: 
 act('is.workflow.actions.documentpicker.save', { WFInput: attach(LANG), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
 ifEnd(gLd);
 ifEnd(gLc);
+
+// editevent: move an existing event (searched among the next 7 days' events loaded above)
+g = ifStart(ACTION, IS, 'editevent');
+act('is.workflow.actions.setvariable', { WFInput: attach(out(evU, 'Calendar Events')), WFVariableName: 'EvList' });
+const geU = U(); act('is.workflow.actions.filter.calendarevents', { UUID: geU, WFContentItemInputParameter: attach(variable('EvList')), WFContentItemLimitEnabled: true, WFContentItemLimitNumber: 1,
+  WFContentItemFilter: { Value: { WFActionParameterFilterPrefix: 1, WFContentPredicateBoundedDate: false, WFActionParameterFilterTemplates: [
+    { Operator: 99, Values: { String: tok(D('title')) }, Removable: true, Property: 'Title' } ] }, WFSerializationType: 'WFContentPredicateTableTemplate' } });
+const EV = out(geU, 'Calendar Events');
+const gEv = ifStart(EV, HAS_VALUE);
+const nS = getDates(text(D('start')));
+const nE = getDates(text(D('end')));
+const e1 = U(); act('is.workflow.actions.setters.calendarevents', { WFInput: attach(EV), WFContentItemPropertyName: 'Start Date', WFCalendarEventContentItemStartDate: tok(nS), UUID: e1 });
+act('is.workflow.actions.setters.calendarevents', { WFInput: attach(out(e1, 'Updated Event')), WFContentItemPropertyName: 'End Date', WFCalendarEventContentItemEndDate: tok(nE), UUID: U() });
+ifElse(gEv);
+speak(text("I couldn't find an event called ", D('title'), ' in the next 7 days.'), 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gEv);
+ifEnd(g);
 
 // event
 g = ifStart(ACTION, IS, 'event');
@@ -558,7 +576,8 @@ ifEnd(gGm2);
 act('is.workflow.actions.exit', {});
 ifEnd(g);
 g = ifStart(ACTION, IS, 'open');
-act('is.workflow.actions.openurl', { WFInput: tok(D('url')) });
+const ouU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(D('url')), WFReplaceTextFind: '^calshow:.*$', WFReplaceTextReplace: 'calshow:', WFReplaceTextRegularExpression: true, UUID: ouU });
+act('is.workflow.actions.openurl', { WFInput: tok(out(ouU, 'Updated Text')) });
 act('is.workflow.actions.exit', {});
 ifEnd(g);
 

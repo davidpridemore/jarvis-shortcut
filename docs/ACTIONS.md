@@ -12,6 +12,7 @@ Status:
 |---|---|---|---|
 | `say` | — | Only speaks the answer (questions, chat, daily summary, local weather) | Works |
 | `event` | title, start, end | Adds a calendar event | Example |
+| `editevent` | title, start, end | Moves an event in the next 7 days | Untested |
 | `reminder` | title, due, list | Adds a reminder; with `list`, adds it to that Reminders list | Untested (list) |
 | `note` | body | Creates a note in Notes | Untested |
 | `message` | to, body | Looks up the contact, reads the text back, sends via Messages after "yes" | Example |
