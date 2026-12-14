@@ -65,7 +65,7 @@ function TEST_CASES(C) {
     j('08 Signal', '"action":"signal","to":"', C, '",' + say('Opening Signal.')),
     j('09 Call', '"action":"call","to":"', C, '",' + say('Calling.')),
     j('10 FaceTime', '"action":"facetime","to":"', C, '",' + say('Starting FaceTime.')),
-    j('11 Share location (asks first)', '"action":"sharelocation","to":"', C, '","body":"Jarvis test location.","street":"Marienplatz 8","zip":"80331","city":"Munich","country":"Germany",' + say('Send your location? Say yes or no.')),
+    j('11 Share location (asks first)', '"action":"sharelocation","to":"', C, '","body":"Jarvis test location.",' + say('Send your location? Say yes or no.')),
     j('12 Timer 10 s', '"action":"timer","seconds":"10",' + say('Ten second timer.')),
     j('13 Alarm 07:00', '"action":"alarm","time":"07:00","label":"Jarvis test",' + say('Alarm set for seven.')),
     j('14 Weather now', '"action":"weather",' + W + '"when":"now",' + say('Weather now.')),
