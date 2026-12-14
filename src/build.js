@@ -53,7 +53,7 @@ function TEST_CASES(C) {
     j('04 Reminder in a list', '"action":"reminder","title":"Jarvis test item","list":"Groceries",' + say('Added to Groceries.')),
     j('05 Note', '"action":"note","body":"Jarvis test note",' + say('Note saved.')),
     j('06 Message (asks first)', '"action":"message","to":"', C, '","body":"Jarvis test message",' + say('Send a test message? Say yes or no.')),
-    j('07 WhatsApp (asks first)', '"action":"whatsapp","to":"', C, '","body":"Jarvis test",' + say('Send a test WhatsApp? Say yes or no.')),
+    j('07 WhatsApp (opens chat)', '"action":"whatsapp","to":"', C, '","body":"Jarvis test",' + say('Opening WhatsApp. Tap send.')),
     j('08 Signal', '"action":"signal","to":"', C, '",' + say('Opening Signal.')),
     j('09 Call', '"action":"call","to":"', C, '",' + say('Calling.')),
     j('10 FaceTime', '"action":"facetime","to":"', C, '",' + say('Starting FaceTime.')),
@@ -259,16 +259,35 @@ act('com.apple.mobilenotes.SharingExtension', { WFCreateNoteInput: tok(D('body')
 ifEnd(g);
 
 // people: look the person up on the phone (name OR nickname contains "to"), then message / call / FaceTime / WhatsApp
-const TO = text(D('to'));
+// clean the name: drop leading/trailing spaces and punctuation, squeeze inner spaces ("  Alex. " -> "Alex")
+const toTrimU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(D('to')), WFReplaceTextFind: '^[\\s\\p{P}]+|[\\s\\p{P}]+$', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: toTrimU });
+const toSqU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(toTrimU, 'Updated Text')), WFReplaceTextFind: '\\s+', WFReplaceTextReplace: ' ', WFReplaceTextRegularExpression: true, UUID: toSqU });
+const TO = out(toSqU, 'Updated Text');
 g = ifStart(TO, HAS_VALUE);
-const fcU = U(); act('is.workflow.actions.filter.contacts', {
-  WFContentItemLimitEnabled: true, UUID: fcU, WFContentItemLimitNumber: 1,
-  WFContentItemFilter: { Value: { WFActionParameterFilterPrefix: 0, WFContentPredicateBoundedDate: false, WFActionParameterFilterTemplates: [
-    { Operator: 99, Values: { String: tok(TO) }, Removable: true, Property: 'Name' },
-    { Operator: 99, Values: { String: tok(TO) }, Removable: true, Property: 'Nickname' },
-  ] }, WFSerializationType: 'WFContentPredicateTableTemplate' },
-});
-const FOUND = out(fcU, 'Contacts');
+// one search per field, each only if the previous found nobody: name, nickname, company
+act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Person' });
+for (const field of ['Name', 'Nickname', 'Company']) {
+  const gTry = ifStart(variable('Person'), NO_VALUE);
+  const fcU = U(); act('is.workflow.actions.filter.contacts', {
+    WFContentItemLimitEnabled: true, UUID: fcU, WFContentItemLimitNumber: 1,
+    WFContentItemFilter: { Value: { WFActionParameterFilterPrefix: 1, WFContentPredicateBoundedDate: false, WFActionParameterFilterTemplates: [
+      { Operator: 99, Values: { String: tok(TO) }, Removable: true, Property: field },
+    ] }, WFSerializationType: 'WFContentPredicateTableTemplate' },
+  });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(fcU, 'Contacts')), WFVariableName: 'Person' });
+  ifEnd(gTry);
+}
+// last resort: go through every contact and compare nickname and company directly (slower)
+const gScan = ifStart(variable('Person'), NO_VALUE);
+const allU = U(); act('is.workflow.actions.filter.contacts', { UUID: allU });
+const gEach = eachStart(out(allU, 'Contacts'));
+const nick = text(variable('Repeat Item', prop('Nickname')), ' ', variable('Repeat Item', prop('Company')));
+const gHit = ifStart(nick, CONTAINS, tok(TO));
+act('is.workflow.actions.setvariable', { WFInput: attach(variable('Repeat Item')), WFVariableName: 'Person' });
+ifEnd(gHit);
+eachEnd(gEach);
+ifEnd(gScan);
+const FOUND = variable('Person');
 const gNF = ifStart(FOUND, NO_VALUE);
 act('is.workflow.actions.speaktext', { WFText: tok("I couldn't find a contact named ", TO), WFSpeakTextLanguage: 'en-US', WFSpeakTextVoice: 'com.apple.siri.natural.simone' });
 ifElse(gNF);
@@ -285,6 +304,9 @@ act('is.workflow.actions.setvariable', { WFInput: attach(out(mfU, 'Item from Lis
 ifEnd(gMob);
 const telU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(variable('Num')), WFReplaceTextFind: '[^0-9+]', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: telU });
 const NUM = out(telU, 'Updated Text');
+const i1U = U(); act('is.workflow.actions.text.replace', { WFInput: tok(NUM), WFReplaceTextFind: '^(\\+|00)', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: i1U });
+const i2U = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(i1U, 'Updated Text')), WFReplaceTextFind: '^0', WFReplaceTextReplace: '49', WFReplaceTextRegularExpression: true, UUID: i2U });
+const INTL = out(i2U, 'Updated Text');   // e.g. 4917612345678
 
 let gx = ifStart(ACTION, IS, 'message');
 const cfU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: cfU });
@@ -314,24 +336,15 @@ act('is.workflow.actions.exit', {});
 ifEnd(gx);
 
 gx = ifStart(ACTION, IS, 'signal');
-act('is.workflow.actions.openurl', { WFInput: tok('sgnl://signal.me/#p/', NUM) });
+act('is.workflow.actions.openurl', { WFInput: tok('sgnl://signal.me/#p/+', INTL) });
 act('is.workflow.actions.exit', {});
 ifEnd(gx);
 
 gx = ifStart(ACTION, IS, 'whatsapp');
-const waDictU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: waDictU });
-const waMatchU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*(yes|yeah|yep|yup|sure|send|ok|okay|do it|go|ja|jo|passt|schick)', text: tok(out(waDictU, 'Dictated Text')), WFMatchTextCaseSensitive: false, UUID: waMatchU });
-const gWa = ifStart(out(waMatchU, 'Matches'), HAS_VALUE);
-act('is.workflow.actions.sendmessage', {
-  IntentAppDefinition: { BundleIdentifier: 'net.whatsapp.WhatsApp', Name: 'WhatsApp', TeamIdentifier: '57T9237FN3' },
-  WFSendMessageActionRecipients: attach(FOUND),
-  WFSendMessageContent: tok(D('body')),
-  ShowWhenRun: false,
-});
-speak('Sent.', 'en-US', 'com.apple.siri.natural.simone');
-ifElse(gWa);
-speak("Okay, I didn't send it.", 'en-US', 'com.apple.siri.natural.simone');
-ifEnd(gWa);
+// WhatsApp's own "Send Message" action fails from shortcuts, so open the chat with the text filled in; tap send
+const waTxtU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('body')), UUID: waTxtU });
+act('is.workflow.actions.openurl', { WFInput: tok('whatsapp://send?phone=', INTL, '&text=', out(waTxtU, 'URL Encoded Text')) });
+act('is.workflow.actions.exit', {});
 ifEnd(gx);
 
 gx = ifStart(ACTION, IS, 'sharelocation');
