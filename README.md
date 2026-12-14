@@ -54,7 +54,7 @@ It understands English and German, including garbled dictation.
    Tap **Always Allow** where offered so it stops asking. Replacing the shortcut with a new
    version can reset these, so expect one more round after each update.
 5. On the first run Jarvis asks **which apps you have** (Claude, Locally AI, Google Maps,
-   Spotify, WhatsApp, Signal). Tick the ones installed. The answer is saved in
+   Spotify, WhatsApp, Signal, Proton VPN). Tick the ones installed. The answer is saved in
    `Shortcuts/jarvis-apps.txt` in iCloud Drive. Say "setup" any time to change it.
 
 ## Which AI answers, and app fallbacks

@@ -154,7 +154,7 @@ const emptyT = text('');
 act('is.workflow.actions.setvariable', { WFInput: attach(emptyT), WFVariableName: 'History' });
 
 // which optional apps are installed: asked once, saved in the Shortcuts folder as jarvis-apps.txt
-const APP_CHOICES = ['Claude', 'Locally AI', 'Google Maps', 'Spotify', 'WhatsApp', 'Signal'];
+const APP_CHOICES = ['Claude', 'Locally AI', 'Google Maps', 'Spotify', 'WhatsApp', 'Signal', 'Proton VPN'];
 function setupApps() {
   const lU = U(); act('is.workflow.actions.list', { WFItems: APP_CHOICES, UUID: lU });
   const chU = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(out(lU, 'List')), WFChooseFromListActionPrompt: 'Jarvis setup: which of these apps do you have?', WFChooseFromListActionSelectMultiple: true, UUID: chU });
@@ -504,18 +504,22 @@ ifEnd(g);
 
 // vpn: Proton VPN "Connect to Region" (country name in English, e.g. "Germany", "United States")
 g = ifStart(ACTION, IS, 'vpn');
+const gPv = ifStart(text(variable('Apps')), CONTAINS, 'Proton VPN');
 act('ch.protonmail.vpn.ConnectToRegionIntent', {
   country: attach(text(D('country'))),
   AppIntentDescriptor: { TeamIdentifier: '2SB5Z68H26', BundleIdentifier: 'ch.protonmail.vpn', Name: 'Proton VPN', AppIntentIdentifier: 'ConnectToRegionIntent' },
   UUID: U(),
 });
+ifElse(gPv); speak("Proton VPN isn't in your app list. Say setup and tick Proton VPN.", 'en-US', 'com.apple.siri.natural.simone'); ifEnd(gPv);
 ifEnd(g);
 // vpnoff: Proton VPN "Disconnect"
 g = ifStart(ACTION, IS, 'vpnoff');
+const gPv2 = ifStart(text(variable('Apps')), CONTAINS, 'Proton VPN');
 act('ch.protonmail.vpn.DisconnectVPNIntent', {
   AppIntentDescriptor: { TeamIdentifier: '2SB5Z68H26', BundleIdentifier: 'ch.protonmail.vpn', Name: 'Proton VPN', AppIntentIdentifier: 'DisconnectVPNIntent' },
   UUID: U(),
 });
+ifElse(gPv2); speak("Proton VPN isn't in your app list. Say setup and tick Proton VPN.", 'en-US', 'com.apple.siri.natural.simone'); ifEnd(gPv2);
 ifEnd(g);
 
 // open: any URL Claude builds (calls, FaceTime, maps, Spotify, WhatsApp, websites, apps)
