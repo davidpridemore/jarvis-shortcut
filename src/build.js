@@ -1,0 +1,497 @@
+// Builds the Jarvis voice-assistant shortcut as an unsigned XML plist.
+// Usage: node src/build.js [out.plist]   (default: build/Jarvis.plist)
+// Uses src/prompt.local.txt if it exists (your personal, untracked prompt), else src/prompt.txt.
+const fs = require('fs');
+const crypto = require('crypto');
+const U = () => crypto.randomUUID().toUpperCase();
+const OBJ = '￼';
+
+// ---------- token helpers ----------
+const out = (uuid, name, aggr) => Object.assign({ OutputUUID: uuid, Type: 'ActionOutput', OutputName: name }, aggr ? { Aggrandizements: aggr } : {});
+const variable = (name, aggr) => Object.assign({ VariableName: name, Type: 'Variable' }, aggr ? { Aggrandizements: aggr } : {});
+const prop = name => [{ Type: 'WFPropertyVariableAggrandizement', PropertyName: name }];
+const key = k => [{ Type: 'WFDictionaryValueVariableAggrandizement', DictionaryKey: k }];
+const attach = a => ({ Value: a, WFSerializationType: 'WFTextTokenAttachment' });
+function tok(...parts) {
+  let s = ''; const r = {};
+  for (const p of parts) {
+    if (typeof p === 'string') s += p;
+    else { r[`{${s.length}, 1}`] = p; s += OBJ; }
+  }
+  return { Value: Object.keys(r).length ? { string: s, attachmentsByRange: r } : { string: s }, WFSerializationType: 'WFTextTokenString' };
+}
+const A = [];
+const act = (id, params) => { A.push({ WFWorkflowActionIdentifier: id, WFWorkflowActionParameters: params }); return params; };
+const text = (...parts) => { const u = U(); act('is.workflow.actions.gettext', { UUID: u, WFTextActionText: tok(...parts) }); return out(u, 'Text'); };
+const ifStart = (input, cond, str) => {
+  const g = U();
+  const p = { WFInput: { Type: 'Variable', Variable: attach(input) }, WFControlFlowMode: 0, GroupingIdentifier: g, WFCondition: cond };
+  if (str !== undefined) p.WFConditionalActionString = str;
+  act('is.workflow.actions.conditional', p); return g;
+};
+const ifElse = g => act('is.workflow.actions.conditional', { GroupingIdentifier: g, WFControlFlowMode: 1 });
+const ifEnd = g => act('is.workflow.actions.conditional', { GroupingIdentifier: g, WFControlFlowMode: 2, UUID: U() });
+const IS = 4, HAS_VALUE = 100, NO_VALUE = 101;
+const eachStart = input => { const g = U(); act('is.workflow.actions.repeat.each', { WFInput: attach(input), GroupingIdentifier: g, WFControlFlowMode: 0 }); return g; };
+const eachEnd = g => { const u = U(); act('is.workflow.actions.repeat.each', { UUID: u, GroupingIdentifier: g, WFControlFlowMode: 2 }); return out(u, 'Repeat Results'); };
+const speak = (t, lang, voice) => act('is.workflow.actions.speaktext', Object.assign({ WFText: tok(t), WFSpeakTextLanguage: lang }, voice ? { WFSpeakTextVoice: voice } : {}));
+const getDates = input => { const u = U(); act('is.workflow.actions.detect.date', { WFInput: attach(input), UUID: u }); return out(u, 'Dates'); };
+
+// ---------- BEFORE THE LOOP ----------
+const dateU = U(); act('is.workflow.actions.date', { UUID: dateU });
+const NOW = out(dateU, 'Date');
+const fdU = U(); act('is.workflow.actions.format.date', { WFDateFormatStyle: 'Custom', WFDateFormat: 'EEEE, MMMM d, yyyy, h:mm a', UUID: fdU, WFDate: tok(NOW) });
+const TODAY = out(fdU, 'Formatted Date');
+
+const listU = U(); act('is.workflow.actions.list', { WFItems: ['0', '1', '2', '3', '4', '5', '6'], UUID: listU });
+let g = eachStart(out(listU, 'List'));
+const adjU = U(); act('is.workflow.actions.adjustdate', { WFDate: tok(NOW), WFDuration: { Value: { Unit: 'days', Magnitude: variable('Repeat Item') }, WFSerializationType: 'WFQuantityFieldValue' }, UUID: adjU });
+const dayU = U(); act('is.workflow.actions.format.date', { WFDateFormatStyle: 'Custom', WFDateFormat: 'EEEE yyyy-MM-dd', UUID: dayU, WFDate: tok(out(adjU, 'Adjusted Date')) });
+text(out(dayU, 'Formatted Date'));
+const DAYS = eachEnd(g);
+
+const evU = U(); act('is.workflow.actions.filter.calendarevents', { UUID: evU });
+g = eachStart(out(evU, 'Calendar Events'));
+text(variable('Repeat Item', prop('Title')), ' at ', variable('Repeat Item', prop('Start Date')));
+const EVENTS = eachEnd(g);
+
+const remU = U(); act('is.workflow.actions.filter.reminders', {
+  WFContentItemLimitEnabled: true, WFContentItemSortProperty: 'Due Date', UUID: remU, WFContentItemSortOrder: 'Ascending', WFContentItemLimitNumber: 20,
+  WFContentItemFilter: { Value: { WFActionParameterFilterTemplates: [{ Operator: 4, Values: { Bool: false }, Removable: true, Property: 'Is Completed' }], WFActionParameterFilterPrefix: 1, WFContentPredicateBoundedDate: false }, WFSerializationType: 'WFContentPredicateTableTemplate' },
+});
+g = eachStart(out(remU, 'Reminders'));
+text(variable('Repeat Item', prop('Title')), ' due ', variable('Repeat Item', prop('Due Date')));
+const REMINDERS = eachEnd(g);
+
+
+
+// weather: current conditions + daily forecast
+const wcU = U(); act('is.workflow.actions.weather.currentconditions', { UUID: wcU });
+const WC = out(wcU, 'Weather Conditions');
+const WEATHER_NOW = text(WC,', ', { ...WC, Aggrandizements: prop('Temperature') }, ', feels like ', { ...WC, Aggrandizements: prop('Feels Like') },
+  ', high ', { ...WC, Aggrandizements: prop('High') }, ', low ', { ...WC, Aggrandizements: prop('Low') }, ', rain chance ', { ...WC, Aggrandizements: prop('Precipitation Chance') });
+const wfU = U(); act('is.workflow.actions.weather.forecast', { WFWeatherForecastType: 'Daily', UUID: wfU });
+g = eachStart(out(wfU, 'Weather Conditions'));
+text(variable('Repeat Item', prop('Date')), ': ', variable('Repeat Item'), ', high ', variable('Repeat Item', prop('High')), ', low ', variable('Repeat Item', prop('Low')), ', rain chance ', variable('Repeat Item', prop('Precipitation Chance')));
+const FORECAST = eachEnd(g);
+
+const emptyT = text('');
+act('is.workflow.actions.setvariable', { WFInput: attach(emptyT), WFVariableName: 'History' });
+
+// ---------- LOOP ----------
+const loopG = U();
+act('is.workflow.actions.repeat.count', { GroupingIdentifier: loopG, WFRepeatCount: 10, WFControlFlowMode: 0 });
+
+const dtU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: dtU });
+const DICTATED = out(dtU, 'Dictated Text');
+g = ifStart(DICTATED, NO_VALUE); act('is.workflow.actions.exit', {}); ifEnd(g);
+
+const path = require('path');
+const promptFile = fs.existsSync(path.join(__dirname, 'prompt.local.txt')) ? 'prompt.local.txt' : 'prompt.txt';
+console.log('prompt: src/' + promptFile);
+const PROMPT = fs.readFileSync(path.join(__dirname, promptFile), 'utf8').replace(/\r\n/g, '\n').trimEnd();
+const vars = { Today: TODAY, Days: DAYS, Events: EVENTS, Reminders: REMINDERS, WeatherNow: WEATHER_NOW, Forecast: FORECAST, History: variable('History'), Dictated: DICTATED };
+const parts = PROMPT.split(/\[(\w+)\]/).map((p, i) => (i % 2 ? vars[p] || (() => { throw new Error('unknown var ' + p); })() : p));
+const promptT = text(...parts);
+
+const claudeU = U();
+act('com.anthropic.claude.ClaudeAppIntentsExtension', {
+  message: tok(promptT),
+  AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeAppIntentsExtension' },
+  UUID: claudeU, ShowWhenRun: false,
+});
+act('is.workflow.actions.setvariable', { WFInput: attach(out(claudeU, 'Ask Claude')), WFVariableName: 'Reply' });
+// fallback: if Claude's reply isn't usable JSON, ask the on-device model (Locally AI) with the same prompt
+const chkU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(variable('Reply')), UUID: chkU });
+const gFb = ifStart(text(out(chkU, 'Dictionary', key('action'))), NO_VALUE);
+const locU = U();
+act('app.locallyai.Locally.AskLocallyIntent', {
+  ShowWhenRun: false,
+  AppIntentDescriptor: { TeamIdentifier: 'D65G88RHWN', BundleIdentifier: 'app.locallyai.Locally', Name: 'Locally', AppIntentIdentifier: 'AskLocallyIntent' },
+  model: { title: { key: 'Qwen 3.5 (2B)' }, subtitle: { key: 'Qwen 3.5 (2B)' }, identifier: 'mlx-community/Qwen3.5-2B-6bit' },
+  UUID: locU,
+  prompt: tok(promptT),
+});
+act('is.workflow.actions.setvariable', { WFInput: attach(out(locU, 'Ask Locally AI')), WFVariableName: 'Reply' });
+ifEnd(gFb);
+const dictU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(variable('Reply')), UUID: dictU });
+const D = k => out(dictU, 'Dictionary', key(k));
+const ACTION = text(D('action'));
+const SAY = text(D('say'));
+const LANG = text(D('lang'));
+
+// a plain-text (non-JSON) reply from the local model: just read it out
+g = ifStart(ACTION, NO_VALUE);
+speak(variable('Reply'), 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(g);
+
+// speak reply first, in the right voice
+g = ifStart(LANG, IS, 'de');
+speak(SAY, 'de-DE');
+ifElse(g);
+speak(SAY, 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(g);
+
+// event
+g = ifStart(ACTION, IS, 'event');
+const S = getDates(text(D('start')));
+const E = getDates(text(D('end')));
+act('is.workflow.actions.addnewevent', { WFCalendarItemTitle: tok(D('title')), WFCalendarItemStartDate: tok(S), WFCalendarItemEndDate: tok(E), UUID: U() });
+ifEnd(g);
+
+// reminder (default list)
+g = ifStart(ACTION, IS, 'reminder');
+const DUE = getDates(text(D('due')));
+const RL = text(D('list'));
+const gRL = ifStart(RL, HAS_VALUE);
+act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(D('title')), WFCalendarItemCalendar: tok(RL), UUID: U() });
+ifElse(gRL);
+act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(D('title')), WFAlertEnabled: 'Alert', WFAlertCustomTime: tok(DUE), UUID: U() });
+ifEnd(gRL);
+ifEnd(g);
+
+// note
+g = ifStart(ACTION, IS, 'note');
+act('com.apple.mobilenotes.SharingExtension', { WFCreateNoteInput: tok(D('body')), ShowWhenRun: false, UUID: U() });
+ifEnd(g);
+
+// people: look the person up on the phone (name OR nickname contains "to"), then message / call / FaceTime / WhatsApp
+const TO = text(D('to'));
+g = ifStart(TO, HAS_VALUE);
+const fcU = U(); act('is.workflow.actions.filter.contacts', {
+  WFContentItemLimitEnabled: true, UUID: fcU, WFContentItemLimitNumber: 1,
+  WFContentItemFilter: { Value: { WFActionParameterFilterPrefix: 0, WFContentPredicateBoundedDate: false, WFActionParameterFilterTemplates: [
+    { Operator: 99, Values: { String: tok(TO) }, Removable: true, Property: 'Name' },
+    { Operator: 99, Values: { String: tok(TO) }, Removable: true, Property: 'Nickname' },
+  ] }, WFSerializationType: 'WFContentPredicateTableTemplate' },
+});
+const FOUND = out(fcU, 'Contacts');
+const gNF = ifStart(FOUND, NO_VALUE);
+act('is.workflow.actions.speaktext', { WFText: tok("I couldn't find a contact named ", TO), WFSpeakTextLanguage: 'en-US', WFSpeakTextVoice: 'com.apple.siri.natural.simone' });
+ifElse(gNF);
+
+// pick a phone number: prefer a mobile (German 015x/016x/017x), else the first
+const allNums = text({ ...FOUND, Aggrandizements: prop('Phone Numbers') });
+const splU = U(); act('is.workflow.actions.text.split', { text: tok(allNums), WFTextSeparator: 'New Lines', UUID: splU });
+const firstU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(splU, 'Split Text')), WFItemSpecifier: 'First Item', UUID: firstU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(firstU, 'Item from List')), WFVariableName: 'Num' });
+const mobU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?m)^[^0-9+\\n]*(\\+49|0049|0)[^0-9\\n]*1[5-7][^\\n]*$', text: tok(allNums), WFMatchTextCaseSensitive: false, UUID: mobU });
+const gMob = ifStart(out(mobU, 'Matches'), HAS_VALUE);
+const mfU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(mobU, 'Matches')), WFItemSpecifier: 'First Item', UUID: mfU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(mfU, 'Item from List')), WFVariableName: 'Num' });
+ifEnd(gMob);
+const telU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(variable('Num')), WFReplaceTextFind: '[^0-9+]', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: telU });
+const NUM = out(telU, 'Updated Text');
+
+let gx = ifStart(ACTION, IS, 'message');
+const cfU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: cfU });
+const ymU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*(yes|yeah|yep|yup|sure|send|ok|okay|do it|go|ja|jo|passt|schick)', text: tok(out(cfU, 'Dictated Text')), WFMatchTextCaseSensitive: false, UUID: ymU });
+const gYes = ifStart(out(ymU, 'Matches'), HAS_VALUE);
+act('is.workflow.actions.sendmessage', {
+  IntentAppDefinition: { BundleIdentifier: 'com.apple.MobileSMS', Name: 'Messages', TeamIdentifier: '0000000000' },
+  WFSendMessageActionRecipients: attach(FOUND),
+  WFSendMessageContent: tok(D('body')),
+  AppIntentDescriptor: { TeamIdentifier: '0000000000', BundleIdentifier: 'com.apple.MobileSMS', Name: 'Messages', AppIntentIdentifier: 'SendMessageIntent' },
+  ShowWhenRun: false,
+});
+speak('Sent.', 'en-US', 'com.apple.siri.natural.simone');
+ifElse(gYes);
+speak("Okay, I didn't send it.", 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gYes);
+ifEnd(gx);
+
+gx = ifStart(ACTION, IS, 'call');
+act('com.apple.mobilephone.call', { IntentAppDefinition: {"TeamIdentifier":"0000000000","BundleIdentifier":"com.apple.InCallService","Name":"Phone","ExtensionBundleIdentifier":"com.apple.TelephonyUtilities.PhoneIntentHandler"}, WFCallContact: attach(NUM) });
+act('is.workflow.actions.exit', {});
+ifEnd(gx);
+
+gx = ifStart(ACTION, IS, 'facetime');
+act('com.apple.facetime.facetime', { IntentAppDefinition: {"TeamIdentifier":"0000000000","BundleIdentifier":"com.apple.InCallService","Name":"Phone","ExtensionBundleIdentifier":"com.apple.TelephonyUtilities.PhoneIntentHandler"}, WFFaceTimeContact: attach(NUM) });
+act('is.workflow.actions.exit', {});
+ifEnd(gx);
+
+gx = ifStart(ACTION, IS, 'signal');
+act('is.workflow.actions.openurl', { WFInput: tok('sgnl://signal.me/#p/', NUM) });
+act('is.workflow.actions.exit', {});
+ifEnd(gx);
+
+gx = ifStart(ACTION, IS, 'whatsapp');
+const waDictU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: waDictU });
+const waMatchU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*(yes|yeah|yep|yup|sure|send|ok|okay|do it|go|ja|jo|passt|schick)', text: tok(out(waDictU, 'Dictated Text')), WFMatchTextCaseSensitive: false, UUID: waMatchU });
+const gWa = ifStart(out(waMatchU, 'Matches'), HAS_VALUE);
+act('is.workflow.actions.sendmessage', {
+  IntentAppDefinition: { BundleIdentifier: 'net.whatsapp.WhatsApp', Name: 'WhatsApp', TeamIdentifier: '57T9237FN3' },
+  WFSendMessageActionRecipients: attach(FOUND),
+  WFSendMessageContent: tok(D('body')),
+  ShowWhenRun: false,
+});
+speak('Sent.', 'en-US', 'com.apple.siri.natural.simone');
+ifElse(gWa);
+speak("Okay, I didn't send it.", 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gWa);
+ifEnd(gx);
+
+gx = ifStart(ACTION, IS, 'sharelocation');
+const slU = U(); act('is.workflow.actions.getcurrentlocation', { UUID: slU });
+const SL = out(slU, 'Current Location');
+act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Eta' });
+const SLP = text(D('place'));
+const gEta = ifStart(SLP, HAS_VALUE);
+const ttU = U(); act('is.workflow.actions.gettraveltime', { WFDestination: attach(SLP), UUID: ttU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(' ETA about ', out(ttU, 'Travel Time'), '.')), WFVariableName: 'Eta' });
+ifEnd(gEta);
+const slDict = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: slDict });
+const slYes = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*(yes|yeah|yep|yup|sure|send|ok|okay|do it|go|ja|jo|passt|schick)', text: tok(out(slDict, 'Dictated Text')), WFMatchTextCaseSensitive: false, UUID: slYes });
+const gSl = ifStart(out(slYes, 'Matches'), HAS_VALUE);
+act('is.workflow.actions.sendmessage', {
+  IntentAppDefinition: { BundleIdentifier: 'com.apple.MobileSMS', Name: 'Messages', TeamIdentifier: '0000000000' },
+  WFSendMessageActionRecipients: attach(FOUND),
+  WFSendMessageContent: tok(D('body'), variable('Eta'), ' https://maps.apple.com/?ll=', { ...SL, Aggrandizements: prop('Latitude') }, ',', { ...SL, Aggrandizements: prop('Longitude') }),
+  AppIntentDescriptor: { TeamIdentifier: '0000000000', BundleIdentifier: 'com.apple.MobileSMS', Name: 'Messages', AppIntentIdentifier: 'SendMessageIntent' },
+  ShowWhenRun: false,
+});
+speak('Sent.', 'en-US', 'com.apple.siri.natural.simone');
+ifElse(gSl);
+speak("Okay, I didn't send it.", 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gSl);
+ifEnd(gx);
+
+ifEnd(gNF);
+ifEnd(g);
+
+// timer
+g = ifStart(ACTION, IS, 'timer');
+act('is.workflow.actions.timer.start', { WFDuration: { Value: { Unit: 'sec', Magnitude: text(D('seconds')) }, WFSerializationType: 'WFQuantityFieldValue' } });
+ifEnd(g);
+
+// weather somewhere else: fetch and read an organized report
+g = ifStart(ACTION, IS, 'weather');
+const WPL = text(D('place'));
+const owU = U(); act('is.workflow.actions.weather.currentconditions', { WFWeatherCustomLocation: attach(WPL), UUID: owU });
+const OW = out(owU, 'Weather Conditions');
+const ofU = U(); act('is.workflow.actions.weather.forecast', { WFWeatherForecastType: 'Daily', WFWeatherCustomLocation: attach(WPL), UUID: ofU });
+const OFC = out(ofU, 'Weather Conditions');
+const dayFmt = [{ Type: 'WFDateFormatVariableAggrandizement', WFDateFormatStyle: 'Custom', WFDateFormat: 'EEEE' }];
+const WHEN = text(D('when'));
+const wNow = ifStart(WHEN, IS, 'now');
+speak(text('Right now: ', OW, ', ', { ...OW, Aggrandizements: prop('Temperature') }, ', feels like ', { ...OW, Aggrandizements: prop('Feels Like') }, ', ', { ...OW, Aggrandizements: prop('Precipitation Chance') }, ' chance of rain.'), 'en-US', 'com.apple.siri.natural.simone');
+ifElse(wNow);
+const wWk = ifStart(WHEN, IS, 'week');
+const wg = eachStart(OFC);
+text(variable('Repeat Item', dayFmt), ': ', variable('Repeat Item'), ', high ', variable('Repeat Item', prop('High')), ', low ', variable('Repeat Item', prop('Low')), ', ', variable('Repeat Item', prop('Precipitation Chance')), ' rain.');
+speak(text(eachEnd(wg)), 'en-US', 'com.apple.siri.natural.simone');
+ifElse(wWk);
+const idxU = U(); act('is.workflow.actions.math', { WFInput: tok(WHEN), WFMathOperation: '+', WFMathOperand: 1, UUID: idxU });
+const wdU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(OFC), WFItemSpecifier: 'Item At Index', WFItemIndex: tok(out(idxU, 'Calculation Result')), UUID: wdU });
+const DY = out(wdU, 'Item from List');
+speak(text({ ...DY, Aggrandizements: dayFmt }, ': ', DY, ', high ', { ...DY, Aggrandizements: prop('High') }, ', low ', { ...DY, Aggrandizements: prop('Low') }, ', ', { ...DY, Aggrandizements: prop('Precipitation Chance') }, ' chance of rain.'), 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(wWk);
+ifEnd(wNow);
+ifEnd(g);
+
+// alarm
+g = ifStart(ACTION, IS, 'alarm');
+const ALD = getDates(text(D('time')));
+act('com.apple.mobiletimer-framework.MobileTimerIntents.MTCreateAlarmIntent', {
+  AppIntentDescriptor: { TeamIdentifier: '0000000000', BundleIdentifier: 'com.apple.mobiletimer', Name: 'Clock', AppIntentIdentifier: 'CreateAlarmIntent' },
+  name: tok(D('label')),
+  dateComponents: tok(Object.assign({}, ALD, { Aggrandizements: prop('Time') })),
+  allowsSnooze: true,
+  OpenWhenRun: false,
+});
+ifEnd(g);
+
+// flashlight
+g = ifStart(ACTION, IS, 'flashlight');
+const STATE = text(D('state'));
+const g3 = ifStart(STATE, IS, 'off');
+act('is.workflow.actions.flashlight', { state: 0 });
+ifElse(g3);
+act('is.workflow.actions.flashlight', { state: 1 });
+ifEnd(g3);
+ifEnd(g);
+
+// volume / brightness (level 0-1)
+g = ifStart(ACTION, IS, 'volume');
+act('is.workflow.actions.setvolume', { WFVolume: attach(text(D('level'))) });
+ifEnd(g);
+g = ifStart(ACTION, IS, 'brightness');
+act('is.workflow.actions.setbrightness', { WFBrightness: attach(text(D('level'))) });
+ifEnd(g);
+
+// camera: take a picture and save it
+g = ifStart(ACTION, IS, 'camera');
+const phU = U(); act('is.workflow.actions.takephoto', { WFCameraCaptureShowPreview: true, UUID: phU });
+act('is.workflow.actions.savetocameraroll', { WFInput: attach(out(phU, 'Photo')) });
+ifEnd(g);
+
+// look: Claude's camera, continues in the Claude app
+g = ifStart(ACTION, IS, 'look');
+act('com.anthropic.claude.ClaudeCameraCaptureIntent', { AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeCameraCaptureIntent' }, UUID: U() });
+act('is.workflow.actions.exit', {});
+ifEnd(g);
+
+// chat: hand over to Claude voice mode
+g = ifStart(ACTION, IS, 'chat');
+act('com.anthropic.claude.OpenVoiceModeIntent', { AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'OpenVoiceModeIntent' }, UUID: U() });
+act('is.workflow.actions.exit', {});
+ifEnd(g);
+
+// open: any URL Claude builds (calls, FaceTime, maps, Spotify, WhatsApp, websites, apps)
+g = ifStart(ACTION, IS, 'music');
+const muU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('query')), UUID: muU });
+act('is.workflow.actions.openurl', { WFInput: tok('spotify:search:', out(muU, 'URL Encoded Text')) });
+act('is.workflow.actions.exit', {});
+ifEnd(g);
+g = ifStart(ACTION, IS, 'directions');
+const drU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('place')), UUID: drU });
+act('is.workflow.actions.openurl', { WFInput: tok('comgooglemaps://?daddr=', out(drU, 'URL Encoded Text'), '&directionsmode=', D('mode')) });
+act('is.workflow.actions.exit', {});
+ifEnd(g);
+g = ifStart(ACTION, IS, 'map');
+const mpU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('place')), UUID: mpU });
+act('is.workflow.actions.openurl', { WFInput: tok('comgooglemaps://?q=', out(mpU, 'URL Encoded Text')) });
+act('is.workflow.actions.exit', {});
+ifEnd(g);
+g = ifStart(ACTION, IS, 'open');
+act('is.workflow.actions.openurl', { WFInput: tok(D('url')) });
+act('is.workflow.actions.exit', {});
+ifEnd(g);
+
+// phone settings: dnd / wifi / bluetooth / lowpower, state on|off
+const NAME = text(D('name'));
+const ON = text(D('state'));
+const toggle = (name, onP, offP, id) => {
+  const gn = ifStart(NAME, IS, name);
+  const go = ifStart(ON, IS, 'off'); act(id, offP); ifElse(go); act(id, onP); ifEnd(go);
+  ifEnd(gn);
+};
+g = ifStart(ACTION, IS, 'setting');
+const FM = { Identifier: 'com.apple.donotdisturb.mode.default', DisplayString: 'Do Not Disturb' };
+toggle('dnd', { Operation: 'Turn', Enabled: 1, FocusModes: FM }, { Operation: 'Turn', Enabled: 0, FocusModes: FM }, 'is.workflow.actions.dnd.set');
+toggle('wifi', { OnValue: true }, { OnValue: false }, 'is.workflow.actions.wifi.set');
+toggle('bluetooth', { OnValue: true }, { OnValue: false }, 'is.workflow.actions.bluetooth.set');
+toggle('lowpower', { OnValue: true }, { OnValue: false }, 'is.workflow.actions.lowpowermode.set');
+ifEnd(g);
+
+// battery
+g = ifStart(ACTION, IS, 'battery');
+const btU = U(); act('is.workflow.actions.getbatterylevel', { UUID: btU });
+speak(text('Battery is at ', out(btU, 'Battery Level'), ' percent.'), 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(g);
+
+// playback: play / pause / next / previous
+g = ifStart(ACTION, IS, 'playback');
+const CMD = text(D('command'));
+let gp = ifStart(CMD, IS, 'next'); act('is.workflow.actions.skipforward', {}); ifEnd(gp);
+gp = ifStart(CMD, IS, 'previous'); act('is.workflow.actions.skipback', {}); ifEnd(gp);
+gp = ifStart(CMD, IS, 'pause'); act('is.workflow.actions.pausemusic', { WFPlayPauseBehavior: 'Pause' }); ifEnd(gp);
+gp = ifStart(CMD, IS, 'play'); act('is.workflow.actions.pausemusic', { WFPlayPauseBehavior: 'Play' }); ifEnd(gp);
+ifEnd(g);
+
+// what song is this (Shazam)
+g = ifStart(ACTION, IS, 'shazam');
+const shU = U(); act('is.workflow.actions.shazamMedia', { UUID: shU });
+const SH = out(shU, 'Shazam Media');
+const gSh = ifStart(SH, HAS_VALUE);
+speak(text('That is ', { ...SH, Aggrandizements: prop('Title') }, ' by ', { ...SH, Aggrandizements: prop('Artist') }, '.'), 'en-US', 'com.apple.siri.natural.simone');
+ifElse(gSh);
+speak("I couldn't recognize that song.", 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gSh);
+ifEnd(g);
+
+// read: text from the camera or the screen, then Claude answers about it
+g = ifStart(ACTION, IS, 'read');
+const SRCK = text(D('source'));
+const gScr = ifStart(SRCK, IS, 'screen');
+const ssU = U(); act('is.workflow.actions.takescreenshot', { UUID: ssU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(ssU, 'Screenshot')), WFVariableName: 'Img' });
+ifElse(gScr);
+const rpU = U(); act('is.workflow.actions.takephoto', { WFCameraCaptureShowPreview: false, UUID: rpU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(rpU, 'Photo')), WFVariableName: 'Img' });
+ifEnd(gScr);
+const ocrU = U(); act('is.workflow.actions.extracttextfromimage', { WFImage: attach(variable('Img')), UUID: ocrU });
+const rcU = U();
+act('com.anthropic.claude.ClaudeAppIntentsExtension', {
+  message: tok('You are a voice assistant. Answer in 1-4 short spoken sentences, plain text, no lists or markdown. Language: ', D('lang'), '. Request: ', D('question'), '\n\nText found in the image:\n', out(ocrU, 'Text from Image')),
+  AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeAppIntentsExtension' },
+  UUID: rcU, ShowWhenRun: false,
+});
+const gRde = ifStart(LANG, IS, 'de');
+speak(out(rcU, 'Ask Claude'), 'de-DE');
+ifElse(gRde);
+speak(out(rcU, 'Ask Claude'), 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gRde);
+ifEnd(g);
+
+// where am I
+g = ifStart(ACTION, IS, 'whereami');
+const waU = U(); act('is.workflow.actions.getcurrentlocation', { UUID: waU });
+const WA = out(waU, 'Current Location');
+speak(text("You're at ", { ...WA, Aggrandizements: prop('Street') }, ', ', { ...WA, Aggrandizements: prop('City') }, '.'), 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(g);
+
+// parking: remember the spot / take me back
+g = ifStart(ACTION, IS, 'park');
+const pkU = U(); act('is.workflow.actions.getcurrentlocation', { UUID: pkU });
+const PK = out(pkU, 'Current Location');
+const pkT = text({ ...PK, Aggrandizements: prop('Latitude') }, ',', { ...PK, Aggrandizements: prop('Longitude') });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(pkT), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-parked.txt' });
+ifEnd(g);
+g = ifStart(ACTION, IS, 'findcar');
+const fcarU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-parked.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: fcarU });
+const CAR = out(fcarU, 'File');
+const gCar = ifStart(CAR, HAS_VALUE);
+act('is.workflow.actions.openurl', { WFInput: tok('comgooglemaps://?daddr=', text(CAR), '&directionsmode=walking') });
+act('is.workflow.actions.exit', {});
+ifElse(gCar);
+speak("I don't have a parking spot saved.", 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gCar);
+ifEnd(g);
+
+// stop
+g = ifStart(ACTION, IS, 'stop'); act('is.workflow.actions.exit', {}); ifEnd(g);
+
+// history
+const histT = text('Me: ', DICTATED, '\nClaude: ', SAY);
+act('is.workflow.actions.appendvariable', { WFInput: attach(histT), WFVariableName: 'History', UUID: U() });
+
+act('is.workflow.actions.repeat.count', { UUID: U(), GroupingIdentifier: loopG, WFControlFlowMode: 2 });
+
+// ---------- shortcut ----------
+const shortcut = {
+  WFWorkflowMinimumClientVersionString: '5001', WFWorkflowMinimumClientVersion: 5001,
+  WFWorkflowIcon: { WFWorkflowIconStartColor: 4271458815, WFWorkflowIconGlyphNumber: 59779 },
+  WFWorkflowClientVersion: '5114.0.8.3', WFWorkflowActions: A,
+  WFWorkflowHasOutputFallback: false, WFWorkflowOutputContentItemClasses: [], WFWorkflowInputContentItemClasses: [],
+  WFWorkflowImportQuestions: [], WFWorkflowTypes: ['WFWorkflowTypeShowInSearch'], WFQuickActionSurfaces: [], WFWorkflowHasShortcutInputVariables: false,
+};
+
+// ---------- validation ----------
+let bad = 0, checked = 0;
+(function walk(o) {
+  if (o && typeof o === 'object') {
+    if (o.attachmentsByRange && typeof o.string === 'string')
+      for (const k of Object.keys(o.attachmentsByRange)) { checked++; if (o.string[+k.match(/\d+/)[0]] !== OBJ) bad++; }
+    Object.values(o).forEach(walk);
+  }
+})(A);
+if (bad) throw new Error(`${bad} bad token ranges`);
+console.log(`token ranges ok: ${checked}`);
+
+// ---------- XML plist ----------
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function ser(v, ind) {
+  const p = '\t'.repeat(ind);
+  if (typeof v === 'string') return `${p}<string>${esc(v)}</string>`;
+  if (typeof v === 'boolean') return `${p}<${v}/>`;
+  if (typeof v === 'number') return Number.isInteger(v) ? `${p}<integer>${v}</integer>` : `${p}<real>${v}</real>`;
+  if (Array.isArray(v)) return v.length ? `${p}<array>\n${v.map(x => ser(x, ind + 1)).join('\n')}\n${p}</array>` : `${p}<array/>`;
+  const ks = Object.keys(v);
+  return ks.length ? `${p}<dict>\n${ks.map(k => `${p}\t<key>${esc(k)}</key>\n${ser(v[k], ind + 1)}`).join('\n')}\n${p}</dict>` : `${p}<dict/>`;
+}
+const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n${ser(shortcut, 0)}\n</plist>\n`;
+const outFile = process.argv[2] || path.join(__dirname, '..', 'build', 'Jarvis.plist');
+fs.mkdirSync(path.dirname(outFile), { recursive: true });
+fs.writeFileSync(outFile, xml);
+console.log(`actions: ${A.length}, bytes: ${xml.length}`);

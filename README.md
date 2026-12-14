@@ -1,0 +1,143 @@
+# Jarvis — a Claude-powered voice assistant for iPhone
+
+Jarvis is an Apple Shortcut that replaces most of what you use Siri for. You speak, the
+Claude app works out what you
+want and answers with a small JSON command, and the shortcut runs that command with native iOS
+actions: calls, messages, alarms, timers, weather, directions, music, phone settings and more.
+It keeps listening for follow-ups for up to 10 turns, so it feels like a conversation.
+
+The shortcut is generated from code (`src/build.js`), so it can be built and signed on
+**Windows or Linux — no Mac needed**.
+
+> Status: personal project, work in progress. Many actions are encoded from memory of the
+> Shortcuts file format and have not all been confirmed on a phone yet. See
+> [docs/ACTIONS.md](docs/ACTIONS.md) for what each action does and its status.
+
+## What it can do
+
+| Area | Examples |
+|---|---|
+| Questions & chat | "How far is the moon?", "Let's talk" (opens Claude voice mode) |
+| Daily summary | "Good morning", "What's my day?" (calendar, reminders, weather) |
+| Calendar & reminders | "Lunch with Sam Friday at 1", "Remind me at 5 to call mom", "Add milk to my grocery list" |
+| Notes | "Take a note: the wifi password is on the router" |
+| Calls & messages | "Call Alex", "FaceTime Alex", "Text Alex I'm late" (reads it back, asks before sending), WhatsApp, Signal |
+| Location | "Where am I?", "Send Alex my location", "Remember where I parked", "Take me to my car" |
+| Clock | "Wake me at 6:30", "10 minute timer", "Open the stopwatch" |
+| Weather | "Weather?", "Weather tomorrow in Munich", "Weather this week in Austin" |
+| Navigation | "Directions to the airport", "Find a pharmacy nearby" (Google Maps) |
+| Music | "Play Amon Amarth" (Spotify), "Pause", "Next song", "What song is this?" (Shazam) |
+| Phone settings | Flashlight, volume, brightness, Do Not Disturb, Wi-Fi, Bluetooth, Low Power Mode, battery level |
+| Camera & screen | "What is this?" (Claude camera), "Read this sign", "Translate this menu", "Summarize my screen" |
+| Apps & web | "Open Instagram", "Search the web for…" |
+
+It understands English and German, including garbled dictation.
+
+## Requirements
+
+- iPhone with iOS 18 or later (Vocal Shortcuts need iOS 18).
+- The **Claude** app, signed in. Jarvis uses its "Ask Claude" Shortcuts action.
+- Optional: **Locally AI** (on-device fallback model), **Google Maps**, **Spotify**, **WhatsApp**, **Signal**, **Shazam** (built into iOS).
+- To build: [Node.js](https://nodejs.org) 18 or later. No npm packages are needed.
+
+## Install on your iPhone
+
+1. Build and sign (see below), or take `Jarvis.shortcut` from the latest release.
+2. Put the file somewhere your iPhone can reach (iCloud Drive, Proton Drive, any cloud folder, AirDrop, email).
+3. On the iPhone, open the file from the Files app and tap **Add Shortcut**. Updating later: choose **Replace**.
+4. Run it once by tapping it in the Shortcuts app and allow each permission it asks for.
+   Tap **Always Allow** where offered so it stops asking. Replacing the shortcut with a new
+   version can reset these, so expect one more round after each update.
+
+## Start it with your voice (and other quick ways)
+
+**Vocal Shortcuts — say "Hey Jarvis" (recommended, iOS 18+)**
+1. Settings → Accessibility → **Vocal Shortcuts** → Set Up Vocal Shortcut.
+2. Choose **Shortcut** → **Jarvis**.
+3. Type the phrase "Hey Jarvis" and say it three times when asked.
+4. Short, distinct phrases are recognized best.
+
+**Siri** — "Hey Siri, Jarvis" runs a shortcut by its name.
+
+**Voice Control** (hands-free, also for other commands)
+1. Settings → Accessibility → **Voice Control** → turn on.
+2. Commands → **Create New Command…** → Phrase "Jarvis" → Action **Run Shortcut** → Jarvis.
+   Voice Control keeps the microphone on and shows a blue mic icon while active.
+
+**Action Button** (iPhone 15 Pro and later) — Settings → Action Button → **Shortcut** → Jarvis.
+
+**Back Tap** — Settings → Accessibility → Touch → **Back Tap** → Double Tap → Jarvis.
+
+**Lock Screen / Control Center** — add a Shortcuts control or widget and pick Jarvis.
+
+**AssistiveTouch** — Settings → Accessibility → Touch → AssistiveTouch → Custom Actions → Jarvis.
+
+Tip: if Jarvis can't hear you, check Settings → Apps → Shortcuts → Advanced →
+**Allow Sharing Large Amounts of Data** (needed for long prompts) and that Shortcuts has
+microphone and speech-recognition access.
+
+## Build and sign
+
+```sh
+npm run build     # writes build/Jarvis.plist (unsigned)
+npm run sign      # uploads it to the Cherri Playground signing service, writes build/Jarvis.shortcut
+```
+
+Or both at once: `npm run all`.
+
+iOS only imports **signed** shortcuts. Signing normally needs a Mac; `tools/sign.js` uses the
+public signing service of the [Cherri Playground](https://playground.cherrilang.org) instead.
+This uploads the unsigned shortcut (including your prompt) to that third-party server, so keep
+secrets out of the prompt.
+
+## Personalize it
+
+- Copy `src/prompt.txt` to `src/prompt.local.txt` and edit it. The build uses the local file if
+  it exists, and `.gitignore` keeps it out of git. Put your own nicknames there, e.g. who
+  "my wife" is in your contacts.
+- The speaking voice is set in `src/build.js` (`com.apple.siri.natural.simone` for English,
+  the default voice for German).
+- Calls prefer a mobile number using a pattern for **German** mobile numbers
+  (`015x`/`016x`/`017x`). Change the regex in `src/build.js` for other countries.
+- The on-device fallback model (Locally AI, Qwen 3.5 2B) is set in `src/build.js`.
+
+## How it works
+
+1. Before listening, the shortcut gathers context: today's date, the next 7 days, upcoming
+   calendar events, open reminders, current weather and forecast.
+2. It dictates what you say and sends it, with that context and the conversation so far, to
+   Claude with the instructions in `src/prompt.txt`.
+3. Claude replies with one JSON object, e.g.
+   `{"action":"timer","seconds":"600","say":"Ten minutes, starting now.","lang":"en"}`.
+4. The shortcut speaks `say`, then runs the branch for `action`.
+5. If Claude's reply is empty or not valid JSON, it asks the on-device Locally AI model
+   instead. If Claude fails outright (for example with no internet), Shortcuts stops the run;
+   there is no way to catch that error inside a shortcut.
+
+## Project layout
+
+```
+src/build.js        generates the shortcut (actions, branches, validation, XML plist)
+src/prompt.txt      instructions sent to Claude (public template)
+tools/sign.js       signs a plist through the Cherri Playground
+tools/bplist.js     decodes binary plists, for studying shortcuts others share
+docs/ACTIONS.md     every action, its keys and status
+docs/FORMAT.md      notes on the shortcut file format used here
+docs/COMPARISON.md  other LLM-for-Siri shortcuts and how they compare
+```
+
+## Learning from other shortcuts
+
+To copy how an action is encoded, take any iCloud shortcut link
+`https://www.icloud.com/shortcuts/<id>`, fetch
+`https://www.icloud.com/shortcuts/api/records/<id>`, download `fields.shortcut.value.downloadURL`
+and decode it with `node tools/bplist.js in.plist out.json`.
+
+## Credits
+
+- Signing: [Cherri](https://github.com/electrikmilk/cherri) Playground by electrikmilk.
+- Prior art: [S-GPT](https://www.macstories.net/ios/introducing-s-gpt-a-shortcut-to-connect-openais-chatgpt-with-native-features-of-apples-operating-systems/) by MacStories and other ChatGPT-for-Siri shortcuts.
+
+## License
+
+MIT

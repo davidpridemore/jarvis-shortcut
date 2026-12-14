@@ -1,0 +1,4 @@
+build/
+node_modules/
+src/prompt.local.txt
+*.local.*

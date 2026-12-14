@@ -1,0 +1,53 @@
+# Actions
+
+Claude answers every request with one JSON object. Every reply has `action`, `say` (spoken
+first) and `lang` (`en` or `de`). The other keys depend on the action.
+
+Status:
+- **Example**: the encoding was copied from a working shortcut.
+- **Untested**: written from knowledge of the Shortcuts format; not yet confirmed on a phone.
+
+| action | Extra keys | What the shortcut does | Status |
+|---|---|---|---|
+| `say` | — | Only speaks the answer (questions, chat, daily summary, local weather) | Works |
+| `event` | title, start, end | Adds a calendar event | Example |
+| `reminder` | title, due, list | Adds a reminder; with `list`, adds it to that Reminders list | Untested (list) |
+| `note` | body | Creates a note in Notes | Untested |
+| `message` | to, body | Looks up the contact, reads the text back, sends via Messages after "yes" | Example |
+| `whatsapp` | to, body | Same, via WhatsApp | Untested |
+| `signal` | to | Opens a Signal chat with the contact's number | Untested |
+| `call` | to | Calls the contact, preferring a mobile number | Example |
+| `facetime` | to | FaceTime call | Example |
+| `sharelocation` | to, body, place | Texts a map link of your location, with arrival time if `place` is set, after "yes" | Untested |
+| `timer` | seconds | Starts a timer | Untested |
+| `alarm` | time, label | Creates an alarm | Example |
+| `weather` | place, when | Weather for a street address: `now`, `week`, or days ahead (`1` = tomorrow) | Example |
+| `flashlight` | state | On or off | Untested |
+| `volume` | level | Media volume, 0.0–1.0 | Untested |
+| `brightness` | level | Screen brightness, 0.0–1.0 | Untested |
+| `setting` | name, state | `dnd`, `wifi`, `bluetooth`, `lowpower` on or off | Untested |
+| `battery` | — | Speaks the battery level | Untested |
+| `playback` | command | `play`, `pause`, `next`, `previous` | Untested |
+| `shazam` | — | Recognizes the song playing and speaks title and artist | Untested |
+| `read` | source, question | Photo (`camera`) or screenshot (`screen`) → text recognition → Claude answers `question` about the text | Untested |
+| `look` | — | Opens the Claude camera | Example |
+| `camera` | — | Takes a photo and saves it | Untested |
+| `whereami` | — | Speaks your street and city | Untested |
+| `park` | — | Saves your location to `jarvis-parked.txt` in the Shortcuts folder | Untested |
+| `findcar` | — | Walking directions in Google Maps to the saved spot | Untested |
+| `music` | query | Searches Spotify | Works |
+| `directions` | place, mode | Google Maps directions | Works |
+| `map` | place | Google Maps search | Works |
+| `open` | url | Opens any link or app URL scheme | Works |
+| `chat` | — | Opens Claude voice mode | Example |
+| `stop` | — | Ends the conversation | Works |
+
+## Notes
+
+- **Weather** only accepts a full street address. For a bare city, the prompt tells Claude to
+  pick a central address such as city hall or the main train station.
+- **Contacts** are matched on name or nickname containing `to`. Relationship words ("my wife")
+  need a line in your prompt saying how that person is saved.
+- **Smart home** has no generic action yet; `open` can open the Home app.
+- **Fallback**: if Claude's reply isn't valid JSON, the Locally AI app answers instead.
+  A plain-text answer from it is read aloud.

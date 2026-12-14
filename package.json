@@ -1,0 +1,13 @@
+{
+  "name": "jarvis-shortcut",
+  "version": "0.1.0",
+  "description": "A Claude-powered voice assistant Apple Shortcut, generated from code and signed without a Mac.",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "node src/build.js build/Jarvis.plist",
+    "sign": "node tools/sign.js build/Jarvis.plist build/Jarvis.shortcut Jarvis",
+    "all": "npm run build && npm run sign"
+  },
+  "engines": { "node": ">=18" }
+}
