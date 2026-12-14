@@ -48,6 +48,39 @@ It understands English and German, including garbled dictation.
 4. Run it once by tapping it in the Shortcuts app and allow each permission it asks for.
    Tap **Always Allow** where offered so it stops asking. Replacing the shortcut with a new
    version can reset these, so expect one more round after each update.
+5. On the first run Jarvis asks **which apps you have** (Claude, Locally AI, Google Maps,
+   Spotify, WhatsApp, Signal). Tick the ones installed. The answer is saved in
+   `Shortcuts/jarvis-apps.txt` in iCloud Drive. Say "setup" any time to change it.
+
+## Which AI answers, and app fallbacks
+
+Shortcuts can't detect installed apps by itself, so Jarvis uses your setup answer:
+
+| Situation | What happens |
+|---|---|
+| Online and Claude installed | Claude answers |
+| Offline (no internet), or Claude not installed | Locally AI answers on the device, if installed |
+| Claude's reply is empty or not valid JSON | Locally AI tries the same request, if installed |
+| Neither available | Jarvis says it can't reach an assistant |
+| No WhatsApp / Signal | Claude is told and uses Messages instead |
+| No Spotify | Music opens Apple Music search |
+| No Google Maps | Directions, map search and "find my car" use Apple Maps |
+
+"Offline" is detected by asking for the phone's external IP address before calling Claude,
+because a failed "Ask Claude" step would stop the whole shortcut.
+
+## Test every action on your phone: Jarvis Test
+
+`Jarvis Test.shortcut` is a second shortcut built from the same code. Instead of listening and
+asking Claude, it shows a list of 45 ready-made commands (the exact JSON Claude would send) and
+runs whichever you pick, then shows the list again. It first asks for a contact name to use for
+the call and message tests.
+
+- If a step fails, Shortcuts stops and shows the action that failed — screenshot that.
+- Message, WhatsApp and location tests ask "yes or no" before sending. Call, FaceTime and
+  Signal tests really start the call or chat.
+- Tests change real settings (volume, brightness, Do Not Disturb, Wi-Fi, Low Power Mode) and
+  create a test event, reminder, note and alarm you can delete afterwards.
 
 ## Start it with your voice (and other quick ways)
 
@@ -79,11 +112,14 @@ microphone and speech-recognition access.
 ## Build and sign
 
 ```sh
-npm run build     # writes build/Jarvis.plist (unsigned)
-npm run sign      # uploads it to the Cherri Playground signing service, writes build/Jarvis.shortcut
+npm run build        # writes build/Jarvis.plist (unsigned)
+npm run sign         # signs it via the Cherri Playground, writes build/Jarvis.shortcut
+npm run build:test   # the Jarvis Test shortcut
+npm run sign:test
 ```
 
-Or both at once: `npm run all`.
+Or everything at once: `npm run all`. Every build checks that variable references, text
+placeholders and If/Repeat blocks are consistent before writing the file.
 
 iOS only imports **signed** shortcuts. Signing normally needs a Mac; `tools/sign.js` uses the
 public signing service of the [Cherri Playground](https://playground.cherrilang.org) instead.

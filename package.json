@@ -7,7 +7,11 @@
   "scripts": {
     "build": "node src/build.js build/Jarvis.plist",
     "sign": "node tools/sign.js build/Jarvis.plist build/Jarvis.shortcut Jarvis",
-    "all": "npm run build && npm run sign"
+    "build:test": "node src/build.js build/Jarvis-Test.plist --test",
+    "sign:test": "node tools/sign.js build/Jarvis-Test.plist build/Jarvis-Test.shortcut \"Jarvis Test\"",
+    "all": "npm run build && npm run sign && npm run build:test && npm run sign:test"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  }
 }

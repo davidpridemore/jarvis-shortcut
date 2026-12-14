@@ -2,6 +2,9 @@
 // Usage: node src/build.js [out.plist]   (default: build/Jarvis.plist)
 // Uses src/prompt.local.txt if it exists (your personal, untracked prompt), else src/prompt.txt.
 const fs = require('fs');
+const path = require('path');
+const TEST = process.argv.includes('--test');   // builds "Jarvis Test": pick canned commands instead of speaking
+const SHORTCUT_NAME = TEST ? 'Jarvis Test' : 'Jarvis';
 const crypto = require('crypto');
 const U = () => crypto.randomUUID().toUpperCase();
 const OBJ = '￼';
@@ -31,13 +34,72 @@ const ifStart = (input, cond, str) => {
 };
 const ifElse = g => act('is.workflow.actions.conditional', { GroupingIdentifier: g, WFControlFlowMode: 1 });
 const ifEnd = g => act('is.workflow.actions.conditional', { GroupingIdentifier: g, WFControlFlowMode: 2, UUID: U() });
-const IS = 4, HAS_VALUE = 100, NO_VALUE = 101;
+const IS = 4, CONTAINS = 99, HAS_VALUE = 100, NO_VALUE = 101;
 const eachStart = input => { const g = U(); act('is.workflow.actions.repeat.each', { WFInput: attach(input), GroupingIdentifier: g, WFControlFlowMode: 0 }); return g; };
 const eachEnd = g => { const u = U(); act('is.workflow.actions.repeat.each', { UUID: u, GroupingIdentifier: g, WFControlFlowMode: 2 }); return out(u, 'Repeat Results'); };
 const speak = (t, lang, voice) => act('is.workflow.actions.speaktext', Object.assign({ WFText: tok(t), WFSpeakTextLanguage: lang }, voice ? { WFSpeakTextVoice: voice } : {}));
 const getDates = input => { const u = U(); act('is.workflow.actions.detect.date', { WFInput: attach(input), UUID: u }); return out(u, 'Dates'); };
 
+// ---------- TEST CASES (Jarvis Test) ----------
+// Each is the JSON Claude would return. "test" is a label shown in the picker.
+function TEST_CASES(C) {
+  const j = (label, rest, ...extra) => ['{"test":"' + label + '",' + rest, ...extra];
+  const say = (msg) => '"say":"' + msg + '","lang":"en"}';
+  const W = '"place":"301 W 2nd St, Austin, TX",';
+  return [
+    j('01 Speak', say('Speech works.')),
+    j('02 Calendar event', '"action":"event","title":"Jarvis test","start":"tomorrow at 9:00","end":"tomorrow at 10:00",' + say('Added a test event tomorrow at nine.')),
+    j('03 Reminder', '"action":"reminder","title":"Jarvis test","due":"tomorrow at 9:00",' + say('Added a test reminder.')),
+    j('04 Reminder in a list', '"action":"reminder","title":"Jarvis test item","list":"Groceries",' + say('Added to Groceries.')),
+    j('05 Note', '"action":"note","body":"Jarvis test note",' + say('Note saved.')),
+    j('06 Message (asks first)', '"action":"message","to":"', C, '","body":"Jarvis test message",' + say('Send a test message? Say yes or no.')),
+    j('07 WhatsApp (asks first)', '"action":"whatsapp","to":"', C, '","body":"Jarvis test",' + say('Send a test WhatsApp? Say yes or no.')),
+    j('08 Signal', '"action":"signal","to":"', C, '",' + say('Opening Signal.')),
+    j('09 Call', '"action":"call","to":"', C, '",' + say('Calling.')),
+    j('10 FaceTime', '"action":"facetime","to":"', C, '",' + say('Starting FaceTime.')),
+    j('11 Share location (asks first)', '"action":"sharelocation","to":"', C, '","body":"Jarvis test location.","place":"301 W 2nd St, Austin, TX",' + say('Send your location? Say yes or no.')),
+    j('12 Timer 10 s', '"action":"timer","seconds":"10",' + say('Ten second timer.')),
+    j('13 Alarm 07:00', '"action":"alarm","time":"07:00","label":"Jarvis test",' + say('Alarm set for seven.')),
+    j('14 Weather now', '"action":"weather",' + W + '"when":"now",' + say('Weather now.')),
+    j('15 Weather tomorrow', '"action":"weather",' + W + '"when":"1",' + say('Weather tomorrow.')),
+    j('16 Weather week', '"action":"weather",' + W + '"when":"week",' + say('Weather this week.')),
+    j('17 Flashlight on', '"action":"flashlight","state":"on",' + say('Flashlight on.')),
+    j('18 Flashlight off', '"action":"flashlight","state":"off",' + say('Flashlight off.')),
+    j('19 Volume 50%', '"action":"volume","level":"0.5",' + say('Volume half.')),
+    j('20 Brightness 60%', '"action":"brightness","level":"0.6",' + say('Brightness sixty percent.')),
+    j('21 Do Not Disturb on', '"action":"setting","name":"dnd","state":"on",' + say('Do not disturb on.')),
+    j('22 Do Not Disturb off', '"action":"setting","name":"dnd","state":"off",' + say('Do not disturb off.')),
+    j('23 Wi-Fi on', '"action":"setting","name":"wifi","state":"on",' + say('Wi-Fi on.')),
+    j('24 Bluetooth on', '"action":"setting","name":"bluetooth","state":"on",' + say('Bluetooth on.')),
+    j('25 Low Power on', '"action":"setting","name":"lowpower","state":"on",' + say('Low power mode on.')),
+    j('26 Low Power off', '"action":"setting","name":"lowpower","state":"off",' + say('Low power mode off.')),
+    j('27 Battery', '"action":"battery",' + say('')),
+    j('28 Play', '"action":"playback","command":"play",' + say('')),
+    j('29 Pause', '"action":"playback","command":"pause",' + say('')),
+    j('30 Next song', '"action":"playback","command":"next",' + say('')),
+    j('31 Previous song', '"action":"playback","command":"previous",' + say('')),
+    j('32 Shazam', '"action":"shazam",' + say('Listening.')),
+    j('33 Read text (camera)', '"action":"read","source":"camera","question":"Read it out",' + say('Point the camera at some text.')),
+    j('34 Read text (screen)', '"action":"read","source":"screen","question":"Summarize it",' + say('Reading your screen.')),
+    j('35 Where am I', '"action":"whereami",' + say('')),
+    j('36 Remember parking', '"action":"park",' + say('Parking spot saved.')),
+    j('37 Find car', '"action":"findcar",' + say('Taking you to your car.')),
+    j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
+    j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
+    j('40 Map search', '"action":"map","place":"pharmacy",' + say('Finding a pharmacy.')),
+    j('41 Open link', '"action":"open","url":"https://example.com",' + say('Opening a website.')),
+    j('42 Take photo', '"action":"camera",' + say('Say cheese.')),
+    j('43 Claude camera', '"action":"look",' + say('Opening Claude camera.')),
+    j('44 Claude voice mode', '"action":"chat",' + say('Opening Claude voice mode.')),
+    j('45 Setup apps', '"action":"setup",' + say('Pick your apps.')),
+  ];
+}
+
 // ---------- BEFORE THE LOOP ----------
+if (TEST) {
+  const askU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'Contact name to use for call and message tests (first name as saved)', WFInputType: 'Text', UUID: askU });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(askU, 'Provided Input')), WFVariableName: 'TestContact' });
+}
 const dateU = U(); act('is.workflow.actions.date', { UUID: dateU });
 const NOW = out(dateU, 'Date');
 const fdU = U(); act('is.workflow.actions.format.date', { WFDateFormatStyle: 'Custom', WFDateFormat: 'EEEE, MMMM d, yyyy, h:mm a', UUID: fdU, WFDate: tok(NOW) });
@@ -78,22 +140,51 @@ const FORECAST = eachEnd(g);
 const emptyT = text('');
 act('is.workflow.actions.setvariable', { WFInput: attach(emptyT), WFVariableName: 'History' });
 
+// which optional apps are installed: asked once, saved in the Shortcuts folder as jarvis-apps.txt
+const APP_CHOICES = ['Claude', 'Locally AI', 'Google Maps', 'Spotify', 'WhatsApp', 'Signal'];
+function setupApps() {
+  const lU = U(); act('is.workflow.actions.list', { WFItems: APP_CHOICES, UUID: lU });
+  const chU = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(out(lU, 'List')), WFChooseFromListActionPrompt: 'Jarvis setup: which of these apps do you have?', WFChooseFromListActionSelectMultiple: true, UUID: chU });
+  const cbU = U(); act('is.workflow.actions.text.combine', { text: attach(out(chU, 'Chosen Item')), WFTextSeparator: 'Custom', WFTextCustomSeparator: ', ', UUID: cbU });
+  const appsT = text('Installed: ', out(cbU, 'Combined Text'));
+  act('is.workflow.actions.documentpicker.save', { WFInput: attach(appsT), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-apps.txt' });
+  act('is.workflow.actions.setvariable', { WFInput: attach(appsT), WFVariableName: 'Apps' });
+}
+const cfgU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-apps.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: cfgU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(cfgU, 'File'))), WFVariableName: 'Apps' });
+g = ifStart(variable('Apps'), NO_VALUE); setupApps(); ifEnd(g);
+
 // ---------- LOOP ----------
 const loopG = U();
-act('is.workflow.actions.repeat.count', { GroupingIdentifier: loopG, WFRepeatCount: 10, WFControlFlowMode: 0 });
+act('is.workflow.actions.repeat.count', { GroupingIdentifier: loopG, WFRepeatCount: TEST ? 60 : 10, WFControlFlowMode: 0 });
 
-const dtU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: dtU });
-const DICTATED = out(dtU, 'Dictated Text');
-g = ifStart(DICTATED, NO_VALUE); act('is.workflow.actions.exit', {}); ifEnd(g);
+let DICTATED;
+if (TEST) {
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Tests' });
+  for (const t of TEST_CASES(variable('TestContact'))) act('is.workflow.actions.appendvariable', { WFInput: attach(text(...t)), WFVariableName: 'Tests' });
+  const pickU = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(variable('Tests')), WFChooseFromListActionPrompt: 'Pick a test (Cancel to stop)', UUID: pickU });
+  DICTATED = out(pickU, 'Chosen Item');
+} else {
+  const dtU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: dtU });
+  DICTATED = out(dtU, 'Dictated Text');
+  g = ifStart(DICTATED, NO_VALUE); act('is.workflow.actions.exit', {}); ifEnd(g);
+}
 
-const path = require('path');
 const promptFile = fs.existsSync(path.join(__dirname, 'prompt.local.txt')) ? 'prompt.local.txt' : 'prompt.txt';
 console.log('prompt: src/' + promptFile);
 const PROMPT = fs.readFileSync(path.join(__dirname, promptFile), 'utf8').replace(/\r\n/g, '\n').trimEnd();
-const vars = { Today: TODAY, Days: DAYS, Events: EVENTS, Reminders: REMINDERS, WeatherNow: WEATHER_NOW, Forecast: FORECAST, History: variable('History'), Dictated: DICTATED };
+const vars = { Apps: variable('Apps'), Today: TODAY, Days: DAYS, Events: EVENTS, Reminders: REMINDERS, WeatherNow: WEATHER_NOW, Forecast: FORECAST, History: variable('History'), Dictated: DICTATED };
 const parts = PROMPT.split(/\[(\w+)\]/).map((p, i) => (i % 2 ? vars[p] || (() => { throw new Error('unknown var ' + p); })() : p));
 const promptT = text(...parts);
 
+if (TEST) {
+  act('is.workflow.actions.setvariable', { WFInput: attach(DICTATED), WFVariableName: 'Reply' });
+} else {
+act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Reply' });
+// Claude only when it's installed and the phone is online (no external IP = offline; asking Claude offline would stop the shortcut)
+const ipU = U(); act('is.workflow.actions.getipaddress', { WFIPAddressSourceOption: 'External', WFIPAddressTypeOption: 'IPv4', UUID: ipU });
+const gOn = ifStart(out(ipU, 'Current IP Address'), HAS_VALUE);
+const gCl = ifStart(variable('Apps'), CONTAINS, 'Claude');
 const claudeU = U();
 act('com.anthropic.claude.ClaudeAppIntentsExtension', {
   message: tok(promptT),
@@ -101,9 +192,12 @@ act('com.anthropic.claude.ClaudeAppIntentsExtension', {
   UUID: claudeU, ShowWhenRun: false,
 });
 act('is.workflow.actions.setvariable', { WFInput: attach(out(claudeU, 'Ask Claude')), WFVariableName: 'Reply' });
-// fallback: if Claude's reply isn't usable JSON, ask the on-device model (Locally AI) with the same prompt
+ifEnd(gCl);
+ifEnd(gOn);
+// fallback: no usable JSON from Claude (offline, not installed, or bad reply) -> on-device Locally AI, if installed
 const chkU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(variable('Reply')), UUID: chkU });
 const gFb = ifStart(text(out(chkU, 'Dictionary', key('action'))), NO_VALUE);
+const gLo = ifStart(variable('Apps'), CONTAINS, 'Locally');
 const locU = U();
 act('app.locallyai.Locally.AskLocallyIntent', {
   ShowWhenRun: false,
@@ -113,7 +207,9 @@ act('app.locallyai.Locally.AskLocallyIntent', {
   prompt: tok(promptT),
 });
 act('is.workflow.actions.setvariable', { WFInput: attach(out(locU, 'Ask Locally AI')), WFVariableName: 'Reply' });
+ifEnd(gLo);
 ifEnd(gFb);
+}
 const dictU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(variable('Reply')), UUID: dictU });
 const D = k => out(dictU, 'Dictionary', key(k));
 const ACTION = text(D('action'));
@@ -122,8 +218,15 @@ const LANG = text(D('lang'));
 
 // a plain-text (non-JSON) reply from the local model: just read it out
 g = ifStart(ACTION, NO_VALUE);
+const gEmpty = ifStart(variable('Reply'), NO_VALUE);
+speak("Sorry, I can't reach an assistant right now. Check your connection, or install Locally AI for offline use.", 'en-US', 'com.apple.siri.natural.simone');
+ifElse(gEmpty);
 speak(variable('Reply'), 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gEmpty);
 ifEnd(g);
+
+// setup: re-pick installed apps
+g = ifStart(ACTION, IS, 'setup'); setupApps(); speak('Saved.', 'en-US', 'com.apple.siri.natural.simone'); ifEnd(g);
 
 // speak reply first, in the right voice
 g = ifStart(LANG, IS, 'de');
@@ -237,7 +340,7 @@ const SL = out(slU, 'Current Location');
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Eta' });
 const SLP = text(D('place'));
 const gEta = ifStart(SLP, HAS_VALUE);
-const ttU = U(); act('is.workflow.actions.gettraveltime', { WFDestination: attach(SLP), UUID: ttU });
+const ttU = U(); act('is.workflow.actions.gettraveltime', { WFGetDirectionsActionMode: 'Driving', WFDestination: attach(SLP), UUID: ttU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(' ETA about ', out(ttU, 'Travel Time'), '.')), WFVariableName: 'Eta' });
 ifEnd(gEta);
 const slDict = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: slDict });
@@ -340,17 +443,29 @@ ifEnd(g);
 // open: any URL Claude builds (calls, FaceTime, maps, Spotify, WhatsApp, websites, apps)
 g = ifStart(ACTION, IS, 'music');
 const muU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('query')), UUID: muU });
+const gSp = ifStart(variable('Apps'), CONTAINS, 'Spotify');
 act('is.workflow.actions.openurl', { WFInput: tok('spotify:search:', out(muU, 'URL Encoded Text')) });
+ifElse(gSp);
+act('is.workflow.actions.openurl', { WFInput: tok('https://music.apple.com/search?term=', out(muU, 'URL Encoded Text')) });
+ifEnd(gSp);
 act('is.workflow.actions.exit', {});
 ifEnd(g);
 g = ifStart(ACTION, IS, 'directions');
 const drU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('place')), UUID: drU });
+const gGm = ifStart(variable('Apps'), CONTAINS, 'Google Maps');
 act('is.workflow.actions.openurl', { WFInput: tok('comgooglemaps://?daddr=', out(drU, 'URL Encoded Text'), '&directionsmode=', D('mode')) });
+ifElse(gGm);
+act('is.workflow.actions.openurl', { WFInput: tok('maps://?daddr=', out(drU, 'URL Encoded Text')) });
+ifEnd(gGm);
 act('is.workflow.actions.exit', {});
 ifEnd(g);
 g = ifStart(ACTION, IS, 'map');
 const mpU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('place')), UUID: mpU });
+const gGm2 = ifStart(variable('Apps'), CONTAINS, 'Google Maps');
 act('is.workflow.actions.openurl', { WFInput: tok('comgooglemaps://?q=', out(mpU, 'URL Encoded Text')) });
+ifElse(gGm2);
+act('is.workflow.actions.openurl', { WFInput: tok('maps://?q=', out(mpU, 'URL Encoded Text')) });
+ifEnd(gGm2);
 act('is.workflow.actions.exit', {});
 ifEnd(g);
 g = ifStart(ACTION, IS, 'open');
@@ -368,7 +483,7 @@ const toggle = (name, onP, offP, id) => {
 };
 g = ifStart(ACTION, IS, 'setting');
 const FM = { Identifier: 'com.apple.donotdisturb.mode.default', DisplayString: 'Do Not Disturb' };
-toggle('dnd', { Operation: 'Turn', Enabled: 1, FocusModes: FM }, { Operation: 'Turn', Enabled: 0, FocusModes: FM }, 'is.workflow.actions.dnd.set');
+toggle('dnd', { Enabled: 1, FocusModes: FM }, { Enabled: 0, FocusModes: FM }, 'is.workflow.actions.dnd.set');
 toggle('wifi', { OnValue: true }, { OnValue: false }, 'is.workflow.actions.wifi.set');
 toggle('bluetooth', { OnValue: true }, { OnValue: false }, 'is.workflow.actions.bluetooth.set');
 toggle('lowpower', { OnValue: true }, { OnValue: false }, 'is.workflow.actions.lowpowermode.set');
@@ -384,14 +499,14 @@ ifEnd(g);
 g = ifStart(ACTION, IS, 'playback');
 const CMD = text(D('command'));
 let gp = ifStart(CMD, IS, 'next'); act('is.workflow.actions.skipforward', {}); ifEnd(gp);
-gp = ifStart(CMD, IS, 'previous'); act('is.workflow.actions.skipback', {}); ifEnd(gp);
+gp = ifStart(CMD, IS, 'previous'); act('is.workflow.actions.skipback', { WFSkipBackBehavior: 'Previous Song' }); ifEnd(gp);
 gp = ifStart(CMD, IS, 'pause'); act('is.workflow.actions.pausemusic', { WFPlayPauseBehavior: 'Pause' }); ifEnd(gp);
 gp = ifStart(CMD, IS, 'play'); act('is.workflow.actions.pausemusic', { WFPlayPauseBehavior: 'Play' }); ifEnd(gp);
 ifEnd(g);
 
 // what song is this (Shazam)
 g = ifStart(ACTION, IS, 'shazam');
-const shU = U(); act('is.workflow.actions.shazamMedia', { UUID: shU });
+const shU = U(); act('is.workflow.actions.shazamMedia', { WFShazamMediaActionShowWhenRun: true, WFShazamMediaActionErrorIfNotRecognized: false, UUID: shU });
 const SH = out(shU, 'Shazam Media');
 const gSh = ifStart(SH, HAS_VALUE);
 speak(text('That is ', { ...SH, Aggrandizements: prop('Title') }, ' by ', { ...SH, Aggrandizements: prop('Artist') }, '.'), 'en-US', 'com.apple.siri.natural.simone');
@@ -442,7 +557,11 @@ g = ifStart(ACTION, IS, 'findcar');
 const fcarU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-parked.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: fcarU });
 const CAR = out(fcarU, 'File');
 const gCar = ifStart(CAR, HAS_VALUE);
+const gGm3 = ifStart(variable('Apps'), CONTAINS, 'Google Maps');
 act('is.workflow.actions.openurl', { WFInput: tok('comgooglemaps://?daddr=', text(CAR), '&directionsmode=walking') });
+ifElse(gGm3);
+act('is.workflow.actions.openurl', { WFInput: tok('maps://?daddr=', text(CAR), '&dirflg=w') });
+ifEnd(gGm3);
 act('is.workflow.actions.exit', {});
 ifElse(gCar);
 speak("I don't have a parking spot saved.", 'en-US', 'com.apple.siri.natural.simone');
@@ -477,6 +596,18 @@ let bad = 0, checked = 0;
   }
 })(A);
 if (bad) throw new Error(`${bad} bad token ranges`);
+// every If / Repeat block must open (mode 0) and close (mode 2), properly nested; every output reference must point to an earlier action
+const stack = [], seen = new Set();
+for (const { WFWorkflowActionParameters: p } of A) {
+  JSON.stringify(p, (k, v) => { if (k === 'OutputUUID' && !seen.has(v)) throw new Error('reference to a later or missing action: ' + v); return v; });
+  if (p.UUID) seen.add(p.UUID);
+  if (p.GroupingIdentifier === undefined) continue;
+  if (p.WFControlFlowMode === 0) stack.push(p.GroupingIdentifier);
+  else if (stack[stack.length - 1] !== p.GroupingIdentifier) throw new Error('control flow out of order at ' + p.GroupingIdentifier);
+  else if (p.WFControlFlowMode === 2) stack.pop();
+}
+if (stack.length) throw new Error(stack.length + ' unclosed blocks');
+console.log('control flow ok, references ok');
 console.log(`token ranges ok: ${checked}`);
 
 // ---------- XML plist ----------
@@ -491,7 +622,7 @@ function ser(v, ind) {
   return ks.length ? `${p}<dict>\n${ks.map(k => `${p}\t<key>${esc(k)}</key>\n${ser(v[k], ind + 1)}`).join('\n')}\n${p}</dict>` : `${p}<dict/>`;
 }
 const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n${ser(shortcut, 0)}\n</plist>\n`;
-const outFile = process.argv[2] || path.join(__dirname, '..', 'build', 'Jarvis.plist');
+const outFile = process.argv.slice(2).find(a => !a.startsWith('--')) || path.join(__dirname, '..', 'build', SHORTCUT_NAME + '.plist');
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, xml);
 console.log(`actions: ${A.length}, bytes: ${xml.length}`);

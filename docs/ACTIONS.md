@@ -5,7 +5,8 @@ first) and `lang` (`en` or `de`). The other keys depend on the action.
 
 Status:
 - **Example**: the encoding was copied from a working shortcut.
-- **Untested**: written from knowledge of the Shortcuts format; not yet confirmed on a phone.
+- **Untested**: parameters checked against [Cherri](https://github.com/electrikmilk/cherri)'s action definitions
+  where it has them, but not yet run on a phone. Use the Jarvis Test shortcut to check.
 
 | action | Extra keys | What the shortcut does | Status |
 |---|---|---|---|
@@ -40,6 +41,7 @@ Status:
 | `map` | place | Google Maps search | Works |
 | `open` | url | Opens any link or app URL scheme | Works |
 | `chat` | — | Opens Claude voice mode | Example |
+| `setup` | — | Asks again which apps you have | Untested |
 | `stop` | — | Ends the conversation | Works |
 
 ## Notes
