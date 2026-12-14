@@ -95,6 +95,7 @@ function TEST_CASES(C) {
     j('37 Find car', '"action":"findcar",' + say('Taking you to your car.')),
     j('38b Spotify radio', '"action":"radio",' + say('Playing your Spotify radio.')),
     j('38d Spotify song', '"action":"music","query":"Twilight of the Thunder God by Amon Amarth",' + say('Playing Twilight of the Thunder God.')),
+    j('46 VPN Germany', '"action":"vpn","country":"Germany",' + say('Connecting the VPN to Germany.')),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
     j('40 Map search', '"action":"map","place":"pharmacy",' + say('Finding a pharmacy.')),
@@ -498,6 +499,15 @@ act('com.spotify.client.CreateStationIntent', {
   UUID: U(),
 });
 act('is.workflow.actions.exit', {});
+ifEnd(g);
+
+// vpn: Proton VPN "Connect to Region" (country name in English, e.g. "Germany", "United States")
+g = ifStart(ACTION, IS, 'vpn');
+act('ch.protonmail.vpn.ConnectToRegionIntent', {
+  country: attach(text(D('country'))),
+  AppIntentDescriptor: { TeamIdentifier: '2SB5Z68H26', BundleIdentifier: 'ch.protonmail.vpn', Name: 'Proton VPN', AppIntentIdentifier: 'ConnectToRegionIntent' },
+  UUID: U(),
+});
 ifEnd(g);
 
 // open: any URL Claude builds (calls, FaceTime, maps, Spotify, WhatsApp, websites, apps)
