@@ -272,29 +272,34 @@ const toTrimU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(D('t
 const toSqU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(toTrimU, 'Updated Text')), WFReplaceTextFind: '\\s+', WFReplaceTextReplace: ' ', WFReplaceTextRegularExpression: true, UUID: toSqU });
 const TO = out(toSqU, 'Updated Text');
 g = ifStart(TO, HAS_VALUE);
-// one search per field, each only if the previous found nobody: name, nickname, company
-act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Person' });
-for (const field of ['Name', 'Nickname', 'Company']) {
-  const gTry = ifStart(variable('Person'), NO_VALUE);
-  const fcU = U(); act('is.workflow.actions.filter.contacts', {
-    WFContentItemLimitEnabled: true, UUID: fcU, WFContentItemLimitNumber: 1,
+// try name, then nickname, then company, then a full scan. Every path sets Person to a Contacts
+// result (possibly an empty one), never to text, so Send Message always gets a contact.
+const findBy = field => {
+  const u = U(); act('is.workflow.actions.filter.contacts', {
+    WFContentItemLimitEnabled: true, UUID: u, WFContentItemLimitNumber: 1,
     WFContentItemFilter: { Value: { WFActionParameterFilterPrefix: 1, WFContentPredicateBoundedDate: false, WFActionParameterFilterTemplates: [
       { Operator: 99, Values: { String: tok(TO) }, Removable: true, Property: field },
     ] }, WFSerializationType: 'WFContentPredicateTableTemplate' },
   });
-  act('is.workflow.actions.setvariable', { WFInput: attach(out(fcU, 'Contacts')), WFVariableName: 'Person' });
-  ifEnd(gTry);
+  return out(u, 'Contacts');
+};
+const setPerson = v => act('is.workflow.actions.setvariable', { WFInput: attach(v), WFVariableName: 'Person' });
+const pendingIfs = [];
+let last;
+for (const field of ['Name', 'Nickname', 'Company']) {
+  last = findBy(field);
+  const gF = ifStart(last, HAS_VALUE); setPerson(last); ifElse(gF); pendingIfs.push(gF);
 }
-// last resort: go through every contact and compare nickname and company directly (slower)
-const gScan = ifStart(variable('Person'), NO_VALUE);
+// last resort: compare every contact's nickname and company (slower)
+setPerson(last);   // an empty Contacts result: "nobody yet"
 const allU = U(); act('is.workflow.actions.filter.contacts', { UUID: allU });
 const gEach = eachStart(out(allU, 'Contacts'));
 const nick = text(variable('Repeat Item', prop('Nickname')), ' ', variable('Repeat Item', prop('Company')));
 const gHit = ifStart(nick, CONTAINS, tok(TO));
-act('is.workflow.actions.setvariable', { WFInput: attach(variable('Repeat Item')), WFVariableName: 'Person' });
+setPerson(variable('Repeat Item'));
 ifEnd(gHit);
 eachEnd(gEach);
-ifEnd(gScan);
+while (pendingIfs.length) ifEnd(pendingIfs.pop());
 const FOUND = variable('Person');
 const gNF = ifStart(FOUND, NO_VALUE);
 act('is.workflow.actions.speaktext', { WFText: tok("I couldn't find a contact named ", TO), WFSpeakTextLanguage: 'en-US', WFSpeakTextVoice: 'com.apple.siri.natural.simone' });
