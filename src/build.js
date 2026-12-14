@@ -159,8 +159,12 @@ function setupApps() {
   act('is.workflow.actions.setvariable', { WFInput: attach(appsT), WFVariableName: 'Apps' });
 }
 const cfgU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-apps.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: cfgU });
-act('is.workflow.actions.setvariable', { WFInput: attach(out(cfgU, 'File')), WFVariableName: 'Apps' });
-g = ifStart(variable('Apps'), NO_VALUE); setupApps(); ifEnd(g);
+// check the File itself (an empty Text would count as a value), but keep Apps as Text so "contains" works
+g = ifStart(out(cfgU, 'File'), NO_VALUE);
+setupApps();
+ifElse(g);
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(cfgU, 'File'))), WFVariableName: 'Apps' });
+ifEnd(g);
 
 // ---------- LOOP ----------
 const loopG = U();
