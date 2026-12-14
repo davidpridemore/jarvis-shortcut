@@ -95,6 +95,7 @@ function TEST_CASES(C) {
     j('37 Find car', '"action":"findcar",' + say('Taking you to your car.')),
     j('38b Spotify radio', '"action":"radio",' + say('Playing your Spotify radio.')),
     j('38d Spotify song', '"action":"music","artist":"Amon Amarth","song":"Twilight of the Thunder God","album":"Twilight of the Thunder God","query":"Twilight of the Thunder God Amon Amarth",' + say('Playing Twilight of the Thunder God.')),
+    j('38e Spotify debug (Korn)', '"action":"music","artist":"Korn","query":"Korn","debug":"1",' + say('Debugging Korn.')),
     j('38 Music', '"action":"music","artist":"Amon Amarth","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
     j('40 Map search', '"action":"map","place":"pharmacy",' + say('Finding a pharmacy.')),
@@ -496,9 +497,11 @@ const arE = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('artist')
 const wdS = getText(tok('https://www.wikidata.org/w/api.php?action=query&list=search&srlimit=1&srprop=&format=json&srsearch=', out(arE, 'URL Encoded Text')), dictField([['User-Agent', tok('JarvisShortcut/1.0 (github.com/davidpridemore/jarvis-shortcut)')]]));
 // patterns don't depend on JSON formatting: Shortcuts may turn the reply into a Dictionary first
 const qM = firstMatch('\\bQ[0-9]+\\b', wdS);
+{ const gDbg = ifStart(D('debug'), HAS_VALUE); act('is.workflow.actions.showresult', { Text: tok('Wikidata search reply:\n', wdS, '\n\nArtist item: ', qM) }); ifEnd(gDbg); }
 const gQ = ifStart(qM, HAS_VALUE);
 const wdC = getText(tok('https://www.wikidata.org/w/api.php?action=wbgetclaims&property=P1902&format=json&entity=', qM), dictField([['User-Agent', tok('JarvisShortcut/1.0 (github.com/davidpridemore/jarvis-shortcut)')]]));
 const aM = firstMatch('\\b[A-Za-z0-9]{22}\\b', wdC);
+{ const gDbg = ifStart(D('debug'), HAS_VALUE); act('is.workflow.actions.showresult', { Text: tok('Wikidata claims reply:\n', wdC, '\n\nSpotify artist ID: ', aM) }); ifEnd(gDbg); }
 const gA = ifStart(aM, HAS_VALUE);
 const emb = getText(tok('https://open.spotify.com/embed/artist/', aM));
 const gSong = ifStart(D('song'), HAS_VALUE);
@@ -525,6 +528,7 @@ ifEnd(gAlId);
 ifEnd(gAlQ);
 ifEnd(gAlb);
 ifEnd(gNoT);
+{ const gDbg = ifStart(D('debug'), HAS_VALUE); act('is.workflow.actions.showresult', { Text: tok('Song IDs found: ', variable('TrackIds')) }); ifEnd(gDbg); }
 const gT = ifStart(variable('TrackIds'), HAS_VALUE);
 const tfU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(variable('TrackIds')), WFItemSpecifier: 'First Item', UUID: tfU });
 act('is.workflow.actions.openurl', { WFInput: tok('https://open.spotify.com/track/', out(tfU, 'Item from List')) });
@@ -541,7 +545,7 @@ ifEnd(g);
 g = ifStart(ACTION, IS, 'directions');
 const drU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('place')), UUID: drU });
 const gGm = ifStart(text(variable('Apps')), CONTAINS, 'Google Maps');
-act('is.workflow.actions.openurl', { WFInput: tok('comgooglemaps://?daddr=', out(drU, 'URL Encoded Text'), '&directionsmode=', D('mode')) });
+act('is.workflow.actions.openurl', { WFInput: tok('https://www.google.com/maps/dir/?api=1&destination=', out(drU, 'URL Encoded Text'), '&travelmode=', D('mode'), '&dir_action=navigate') });
 ifElse(gGm);
 act('is.workflow.actions.openurl', { WFInput: tok('maps://?daddr=', out(drU, 'URL Encoded Text')) });
 ifEnd(gGm);
@@ -646,7 +650,7 @@ const fcarU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePat
 const CAR = out(fcarU, 'File');
 const gCar = ifStart(CAR, HAS_VALUE);
 const gGm3 = ifStart(text(variable('Apps')), CONTAINS, 'Google Maps');
-act('is.workflow.actions.openurl', { WFInput: tok('comgooglemaps://?daddr=', text(CAR), '&directionsmode=walking') });
+act('is.workflow.actions.openurl', { WFInput: tok('https://www.google.com/maps/dir/?api=1&destination=', text(CAR), '&travelmode=walking&dir_action=navigate') });
 ifElse(gGm3);
 act('is.workflow.actions.openurl', { WFInput: tok('maps://?daddr=', text(CAR), '&dirflg=w') });
 ifEnd(gGm3);
