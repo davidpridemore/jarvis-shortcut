@@ -195,5 +195,5 @@ Spotify has no Shortcuts action that plays a search, and its Web API needs Premi
 looks the artist up on Wikidata (which stores Spotify artist IDs), reads the top songs from the
 artist's public Spotify embed page, and opens the song you named, or their most popular song.
 Opening a song link starts playback. If any step finds nothing, it opens Spotify's search page.
-Songs outside the artist's top 10 fall back to the search page. "Play some music" uses
+Songs outside the top 10 are looked up on their album (when Wikidata has it); otherwise the search page opens. "Play some music" uses
 Spotify's own Play Radio action.
