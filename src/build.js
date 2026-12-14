@@ -159,7 +159,7 @@ function setupApps() {
   act('is.workflow.actions.setvariable', { WFInput: attach(appsT), WFVariableName: 'Apps' });
 }
 const cfgU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-apps.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: cfgU });
-act('is.workflow.actions.setvariable', { WFInput: attach(text(out(cfgU, 'File'))), WFVariableName: 'Apps' });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(cfgU, 'File')), WFVariableName: 'Apps' });
 g = ifStart(variable('Apps'), NO_VALUE); setupApps(); ifEnd(g);
 
 // ---------- LOOP ----------
@@ -204,7 +204,7 @@ ifEnd(gCl);
 ifEnd(gOn);
 // fallback: no usable JSON from Claude (offline, not installed, or bad reply) -> on-device Locally AI, if installed
 const chkU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(variable('Reply')), UUID: chkU });
-const gFb = ifStart(text(out(chkU, 'Dictionary', key('action'))), NO_VALUE);
+const gFb = ifStart(out(chkU, 'Dictionary', key('action')), NO_VALUE);
 const gLo = ifStart(variable('Apps'), CONTAINS, 'Locally');
 const locU = U();
 act('app.locallyai.Locally.AskLocallyIntent', {
@@ -225,11 +225,12 @@ const SAY = text(D('say'));
 const LANG = text(D('lang'));
 
 // a plain-text (non-JSON) reply from the local model: just read it out
-g = ifStart(ACTION, NO_VALUE);
-const gEmpty = ifStart(variable('Reply'), NO_VALUE);
-speak("Sorry, I can't reach an assistant right now. Check your connection, or install Locally AI for offline use.", 'en-US', 'com.apple.siri.natural.simone');
-ifElse(gEmpty);
+g = ifStart(D('action'), NO_VALUE);
+const replyChkU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(variable('Reply')), WFMatchTextCaseSensitive: false, UUID: replyChkU });
+const gEmpty = ifStart(out(replyChkU, 'Matches'), HAS_VALUE);
 speak(variable('Reply'), 'en-US', 'com.apple.siri.natural.simone');
+ifElse(gEmpty);
+speak("Sorry, I can't reach an assistant right now. Check your connection, or install Locally AI for offline use.", 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(gEmpty);
 ifEnd(g);
 
@@ -254,7 +255,7 @@ ifEnd(g);
 g = ifStart(ACTION, IS, 'reminder');
 const DUE = getDates(text(D('due')));
 const RL = text(D('list'));
-const gRL = ifStart(RL, HAS_VALUE);
+const gRL = ifStart(D('list'), HAS_VALUE);
 act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(D('title')), WFCalendarItemCalendar: tok(RL), UUID: U() });
 ifElse(gRL);
 act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(D('title')), WFAlertEnabled: 'Alert', WFAlertCustomTime: tok(DUE), UUID: U() });
@@ -271,7 +272,7 @@ ifEnd(g);
 const toTrimU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(D('to')), WFReplaceTextFind: '^[\\s\\p{P}]+|[\\s\\p{P}]+$', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: toTrimU });
 const toSqU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(toTrimU, 'Updated Text')), WFReplaceTextFind: '\\s+', WFReplaceTextReplace: ' ', WFReplaceTextRegularExpression: true, UUID: toSqU });
 const TO = out(toSqU, 'Updated Text');
-g = ifStart(TO, HAS_VALUE);
+g = ifStart(D('to'), HAS_VALUE);
 // try name, then nickname, then company, then a full scan. Every path sets Person to a Contacts
 // result (possibly an empty one), never to text, so Send Message always gets a contact.
 const findBy = field => {
@@ -364,7 +365,7 @@ gx = ifStart(ACTION, IS, 'sharelocation');
 const slU = U(); act('is.workflow.actions.getcurrentlocation', { UUID: slU });
 const SL = out(slU, 'Current Location');
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Eta' });
-const gEta = ifStart(text(D('city')), HAS_VALUE);
+const gEta = ifStart(D('city'), HAS_VALUE);
 const ttU = U(); act('is.workflow.actions.gettraveltime', { WFGetDirectionsActionMode: 'Driving', WFDestination: attach(addressFromReply()), UUID: ttU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(' ETA about ', out(ttU, 'Travel Time'), '.')), WFVariableName: 'Eta' });
 ifEnd(gEta);
