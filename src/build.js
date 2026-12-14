@@ -96,6 +96,7 @@ function TEST_CASES(C) {
     j('38b Spotify radio', '"action":"radio",' + say('Playing your Spotify radio.')),
     j('38d Spotify song', '"action":"music","query":"Twilight of the Thunder God by Amon Amarth",' + say('Playing Twilight of the Thunder God.')),
     j('46 VPN Germany', '"action":"vpn","country":"Germany",' + say('Connecting the VPN to Germany.')),
+    j('47 VPN off', '"action":"vpnoff",' + say('VPN disconnected.')),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
     j('40 Map search', '"action":"map","place":"pharmacy",' + say('Finding a pharmacy.')),
@@ -506,6 +507,13 @@ g = ifStart(ACTION, IS, 'vpn');
 act('ch.protonmail.vpn.ConnectToRegionIntent', {
   country: attach(text(D('country'))),
   AppIntentDescriptor: { TeamIdentifier: '2SB5Z68H26', BundleIdentifier: 'ch.protonmail.vpn', Name: 'Proton VPN', AppIntentIdentifier: 'ConnectToRegionIntent' },
+  UUID: U(),
+});
+ifEnd(g);
+// vpnoff: Proton VPN "Disconnect"
+g = ifStart(ACTION, IS, 'vpnoff');
+act('ch.protonmail.vpn.DisconnectVPNIntent', {
+  AppIntentDescriptor: { TeamIdentifier: '2SB5Z68H26', BundleIdentifier: 'ch.protonmail.vpn', Name: 'Proton VPN', AppIntentIdentifier: 'DisconnectVPNIntent' },
   UUID: U(),
 });
 ifEnd(g);
