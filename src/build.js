@@ -170,6 +170,10 @@ ifElse(g);
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(cfgU, 'File'))), WFVariableName: 'Apps' });
 ifEnd(g);
 
+// last listening language ("de" or "en"), saved in the Shortcuts folder
+const lgU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-lang.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: lgU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(lgU, 'File'))), WFVariableName: 'Listen' });
+
 // ---------- LOOP ----------
 const loopG = U();
 act('is.workflow.actions.repeat.count', { GroupingIdentifier: loopG, WFRepeatCount: TEST ? 60 : 10, WFControlFlowMode: 0 });
@@ -181,8 +185,15 @@ if (TEST) {
   const pickU = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(variable('Tests')), WFChooseFromListActionPrompt: 'Pick a test (Cancel to stop)', UUID: pickU });
   DICTATED = out(pickU, 'Chosen Item');
 } else {
+  // dictation understands one language at a time: listen in German after a German reply (remembered between runs)
+  const gDe = ifStart(text(variable('Listen')), IS, 'de');
+  const dtDe = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'de-DE', WFDictateTextStopListening: 'After Pause', UUID: dtDe });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(dtDe, 'Dictated Text')), WFVariableName: 'Heard' });
+  ifElse(gDe);
   const dtU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: dtU });
-  DICTATED = out(dtU, 'Dictated Text');
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(dtU, 'Dictated Text')), WFVariableName: 'Heard' });
+  ifEnd(gDe);
+  DICTATED = variable('Heard');
   g = ifStart(DICTATED, NO_VALUE); act('is.workflow.actions.exit', {}); ifEnd(g);
 }
 
@@ -251,6 +262,13 @@ speak(SAY, 'de-DE');
 ifElse(g);
 speak(SAY, 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(g);
+const gLc = ifStart(D('lang'), HAS_VALUE);
+const gLd = ifStart(text(variable('Listen')), IS, tok(LANG));
+ifElse(gLd);
+act('is.workflow.actions.setvariable', { WFInput: attach(LANG), WFVariableName: 'Listen' });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(LANG), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
+ifEnd(gLd);
+ifEnd(gLc);
 
 // event
 g = ifStart(ACTION, IS, 'event');
