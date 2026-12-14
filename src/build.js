@@ -38,6 +38,14 @@ const IS = 4, CONTAINS = 99, HAS_VALUE = 100, NO_VALUE = 101;
 const eachStart = input => { const g = U(); act('is.workflow.actions.repeat.each', { WFInput: attach(input), GroupingIdentifier: g, WFControlFlowMode: 0 }); return g; };
 const eachEnd = g => { const u = U(); act('is.workflow.actions.repeat.each', { UUID: u, GroupingIdentifier: g, WFControlFlowMode: 2 }); return out(u, 'Repeat Results'); };
 const speak = (t, lang, voice) => act('is.workflow.actions.speaktext', Object.assign({ WFText: tok(t), WFSpeakTextLanguage: lang }, voice ? { WFSpeakTextVoice: voice } : {}));
+// Text can't be turned into a Location reliably, so build one with the Street Address action
+const addressFromReply = () => {
+  const u = U(); act('is.workflow.actions.address', {
+    WFAddressLine1: tok(D('street')), WFCity: tok(D('city')), WFState: tok(D('state')),
+    WFPostalCode: tok(D('zip')), WFCountry: tok(D('country')), UUID: u,
+  });
+  return out(u, 'Street Address');
+};
 const getDates = input => { const u = U(); act('is.workflow.actions.detect.date', { WFInput: attach(input), UUID: u }); return out(u, 'Dates'); };
 
 // ---------- TEST CASES (Jarvis Test) ----------
@@ -45,7 +53,7 @@ const getDates = input => { const u = U(); act('is.workflow.actions.detect.date'
 function TEST_CASES(C) {
   const j = (label, rest, ...extra) => ['{"test":"' + label + '",' + rest, ...extra];
   const say = (msg) => '"say":"' + msg + '","lang":"en"}';
-  const W = '"place":"301 W 2nd St, Austin, TX",';
+  const W = '"city":"Austin","state":"TX","country":"United States",';
   return [
     j('01 Speak', say('Speech works.')),
     j('02 Calendar event', '"action":"event","title":"Jarvis test","start":"tomorrow at 9:00","end":"tomorrow at 10:00",' + say('Added a test event tomorrow at nine.')),
@@ -57,7 +65,7 @@ function TEST_CASES(C) {
     j('08 Signal', '"action":"signal","to":"', C, '",' + say('Opening Signal.')),
     j('09 Call', '"action":"call","to":"', C, '",' + say('Calling.')),
     j('10 FaceTime', '"action":"facetime","to":"', C, '",' + say('Starting FaceTime.')),
-    j('11 Share location (asks first)', '"action":"sharelocation","to":"', C, '","body":"Jarvis test location.","place":"301 W 2nd St, Austin, TX",' + say('Send your location? Say yes or no.')),
+    j('11 Share location (asks first)', '"action":"sharelocation","to":"', C, '","body":"Jarvis test location.","street":"Marienplatz 8","zip":"80331","city":"Munich","country":"Germany",' + say('Send your location? Say yes or no.')),
     j('12 Timer 10 s', '"action":"timer","seconds":"10",' + say('Ten second timer.')),
     j('13 Alarm 07:00', '"action":"alarm","time":"07:00","label":"Jarvis test",' + say('Alarm set for seven.')),
     j('14 Weather now', '"action":"weather",' + W + '"when":"now",' + say('Weather now.')),
@@ -351,9 +359,8 @@ gx = ifStart(ACTION, IS, 'sharelocation');
 const slU = U(); act('is.workflow.actions.getcurrentlocation', { UUID: slU });
 const SL = out(slU, 'Current Location');
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Eta' });
-const SLP = text(D('place'));
-const gEta = ifStart(SLP, HAS_VALUE);
-const ttU = U(); act('is.workflow.actions.gettraveltime', { WFGetDirectionsActionMode: 'Driving', WFDestination: attach(SLP), UUID: ttU });
+const gEta = ifStart(text(D('city')), HAS_VALUE);
+const ttU = U(); act('is.workflow.actions.gettraveltime', { WFGetDirectionsActionMode: 'Driving', WFDestination: attach(addressFromReply()), UUID: ttU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(' ETA about ', out(ttU, 'Travel Time'), '.')), WFVariableName: 'Eta' });
 ifEnd(gEta);
 const slDict = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: slDict });
@@ -382,7 +389,7 @@ ifEnd(g);
 
 // weather somewhere else: fetch and read an organized report
 g = ifStart(ACTION, IS, 'weather');
-const WPL = text(D('place'));
+const WPL = addressFromReply();
 const owU = U(); act('is.workflow.actions.weather.currentconditions', { WFWeatherCustomLocation: attach(WPL), UUID: owU });
 const OW = out(owU, 'Weather Conditions');
 const ofU = U(); act('is.workflow.actions.weather.forecast', { WFWeatherForecastType: 'Daily', WFWeatherCustomLocation: attach(WPL), UUID: ofU });
