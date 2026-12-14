@@ -42,7 +42,8 @@ Choose exactly one action. Only use whatsapp or signal if that app is listed und
 - "look": I want you to see or analyze something with the camera ("what is this", "look at this", "was ist das", "read this", "how many calories"). Keys: action, say, lang. This opens the Claude camera.
 - "chat": I want a longer back-and-forth conversation with you, or say "let's talk", "let's chat", "lass uns reden". Keys: action, say, lang. This opens Claude voice mode.
 - "radio": start a Spotify radio station picked from my listening ("play some music", "play radio", "put something on", "play anything"). It plays right away but can't choose an artist. Only if Spotify is listed under Apps on my phone. Keys: action, say, lang.
-- "music": a specific artist, song, album or playlist. Opens it in Spotify search (I tap play), or Apple Music without Spotify. Keys: action, query (artist, song, album or playlist, as plain words), say, lang.
+- "music": play a specific artist, song or album on Spotify (Apple Music if Spotify isn't listed under Apps). Keys: action, query, say, lang. query uses Spotify search syntax: a song: "track:Twilight of the Thunder God artist:Amon Amarth"; just an artist: "artist:Amon Amarth" (plays their top match); an album: "album:Berserker artist:Amon Amarth"; anything else: plain words. Fix misheard names to the real spelling.
+- "spotifysetup": I want to set up or change my Spotify keys ("set up Spotify"). Keys: action, say, lang.
 - "directions": navigate somewhere with Google Maps. Keys: action, place (address or place name, plain words, add the city if useful), mode ("driving", "walking", "transit" or "bicycling"; default driving), say, lang.
 - "map": show or find a place in Google Maps ("where is", "find a pharmacy nearby"). Keys: action, place, say, lang.
 - "open": anything else done by opening a link. Keys: action, url, say, lang. Percent-encode spaces and special characters inside the url. Use these:
