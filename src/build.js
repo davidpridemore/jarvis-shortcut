@@ -94,8 +94,7 @@ function TEST_CASES(C) {
     j('36 Remember parking', '"action":"park",' + say('Parking spot saved.')),
     j('37 Find car', '"action":"findcar",' + say('Taking you to your car.')),
     j('38b Spotify radio', '"action":"radio",' + say('Playing your Spotify radio.')),
-    j('38c Spotify setup', '"action":"spotifysetup",' + say('Enter your Spotify keys.')),
-    j('38d Spotify song', '"action":"music","query":"track:Twilight of the Thunder God artist:Amon Amarth",' + say('Playing Twilight of the Thunder God.')),
+    j('38d Spotify song', '"action":"music","query":"Twilight of the Thunder God Amon Amarth",' + say('Playing Twilight of the Thunder God.')),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
     j('40 Map search', '"action":"map","place":"pharmacy",' + say('Finding a pharmacy.')),
@@ -240,14 +239,6 @@ speak(variable('Reply'), 'en-US', 'com.apple.siri.natural.simone');
 ifElse(gEmpty);
 speak("Sorry, I can't reach an assistant right now. Check your connection, or install Locally AI for offline use.", 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(gEmpty);
-ifEnd(g);
-
-// set up Spotify: save the client ID and secret from developer.spotify.com (typed on the phone)
-g = ifStart(ACTION, IS, 'spotifysetup');
-const ciU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'Spotify Client ID (developer.spotify.com > your app > Settings)', WFInputType: 'Text', UUID: ciU });
-const csU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'Spotify Client Secret', WFInputType: 'Text', UUID: csU });
-act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(out(ciU, 'Provided Input'), ':', out(csU, 'Provided Input'))), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-spotify.txt' });
-speak('Spotify is set up. Try: play Amon Amarth.', 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(g);
 
 // setup: re-pick installed apps
@@ -495,36 +486,16 @@ ifEnd(g);
 g = ifStart(ACTION, IS, 'music');
 const muU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('query')), UUID: muU });
 const gSp = ifStart(text(variable('Apps')), CONTAINS, 'Spotify');
-// With Spotify API keys (saved by "set up Spotify"): search Spotify for the best track and open its
-// link, which starts it playing. Without keys, or if nothing is found: open Spotify's search page.
-const skU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-spotify.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: skU });
-const gKeys = ifStart(out(skU, 'File'), HAS_VALUE);
-const b64U = U(); act('is.workflow.actions.base64encode', { WFInput: attach(text(out(skU, 'File'))), WFBase64LineBreakMode: 'None', UUID: b64U });
-const tkU = U(); act('is.workflow.actions.downloadurl', {
-  WFURL: 'https://accounts.spotify.com/api/token', WFHTTPMethod: 'POST', WFHTTPBodyType: 'Form', ShowHeaders: true,
-  WFHTTPHeaders: dictField([['Authorization', tok('Basic ', out(b64U, 'Base64 Encoded'))]]),
-  WFFormValues: dictField([['grant_type', tok('client_credentials')]]),
-  UUID: tkU,
-});
-const tkD = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(out(tkU, 'Contents of URL')), UUID: tkD });
-const srU = U(); act('is.workflow.actions.downloadurl', {
-  WFURL: tok('https://api.spotify.com/v1/search?type=track&limit=1&q=', out(muU, 'URL Encoded Text')), WFHTTPMethod: 'GET', ShowHeaders: true,
-  WFHTTPHeaders: dictField([['Authorization', tok('Bearer ', out(tkD, 'Dictionary', key('access_token')))]]),
-  UUID: srU,
-});
-const srD = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(out(srU, 'Contents of URL')), UUID: srD });
-const itU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(srD, 'Dictionary', key('tracks'))), WFDictionaryKey: 'items', WFGetDictionaryValueType: 'Value', UUID: itU });
-const fiU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(itU, 'Dictionary Value')), WFItemSpecifier: 'First Item', UUID: fiU });
-const idU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(fiU, 'Item from List')), WFDictionaryKey: 'id', WFGetDictionaryValueType: 'Value', UUID: idU });
-const idM = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[A-Za-z0-9]{22}$', text: tok(out(idU, 'Dictionary Value')), WFMatchTextCaseSensitive: true, UUID: idM });
-const gId = ifStart(out(idM, 'Matches'), HAS_VALUE);
-act('is.workflow.actions.openurl', { WFInput: tok('https://open.spotify.com/track/', out(idU, 'Dictionary Value')) });
+// Find a Spotify song link with one web search, then open it: song links start playing.
+// Spotify's own API needs Premium, so this uses DuckDuckGo. Nothing found -> Spotify's search page.
+const ddU = U(); act('is.workflow.actions.downloadurl', { WFURL: tok('https://html.duckduckgo.com/html/?q=site%3Aopen.spotify.com%2Ftrack+', out(muU, 'URL Encoded Text')), WFHTTPMethod: 'GET', UUID: ddU });
+const ddM = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: 'open\\.spotify\\.com/track/[A-Za-z0-9]{22}', text: tok(out(ddU, 'Contents of URL')), WFMatchTextCaseSensitive: true, UUID: ddM });
+const gId = ifStart(out(ddM, 'Matches'), HAS_VALUE);
+const ddF = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(ddM, 'Matches')), WFItemSpecifier: 'First Item', UUID: ddF });
+act('is.workflow.actions.openurl', { WFInput: tok('https://', out(ddF, 'Item from List')) });
 ifElse(gId);
 act('is.workflow.actions.openurl', { WFInput: tok('spotify:search:', out(muU, 'URL Encoded Text')) });
 ifEnd(gId);
-ifElse(gKeys);
-act('is.workflow.actions.openurl', { WFInput: tok('spotify:search:', out(muU, 'URL Encoded Text')) });
-ifEnd(gKeys);
 ifElse(gSp);
 const amU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(D('query')), WFReplaceTextFind: '\\b(track|artist|album):', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: amU });
 const amE = U(); act('is.workflow.actions.urlencode', { WFInput: tok(out(amU, 'Updated Text')), UUID: amE });

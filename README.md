@@ -191,15 +191,7 @@ MIT
 
 ## Spotify: play a specific artist or song
 
-Spotify has no Shortcuts action that plays a search. Jarvis gets around that with Spotify's
-official search API: it finds the best-matching song and opens its link, which starts playback.
-This works on free accounts too. One-time setup:
-
-1. Go to [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), sign in,
-   and **Create app** (any name; Redirect URI `https://example.com`; tick **Web API**).
-2. Open the app's **Settings** and note the **Client ID** and **Client secret**.
-3. Say "Hey Jarvis, set up Spotify" and type both in when asked. They're saved only on your
-   phone, in `Shortcuts/jarvis-spotify.txt`.
-
-Without the keys, "play …" opens Spotify's search page instead. "Play some music" uses Spotify's
-own Play Radio action and needs no keys.
+Spotify has no Shortcuts action that plays a search, and its Web API needs Premium. So Jarvis
+does one DuckDuckGo search for a matching Spotify song link and opens it; opening a song link
+starts playback. If no link is found, it opens Spotify's search page instead. "Play some music"
+uses Spotify's own Play Radio action.
