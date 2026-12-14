@@ -36,7 +36,8 @@ Status:
 | `whereami` | — | Speaks your street and city | Untested |
 | `park` | — | Saves your location to `jarvis-parked.txt` in the Shortcuts folder | Untested |
 | `findcar` | — | Walking directions in Google Maps to the saved spot | Untested |
-| `music` | query | Searches Spotify | Works |
+| `radio` | — | Spotify "Play Radio": starts a station from your listening | Example |
+| `music` | query | Opens Spotify search (tap to play); Apple Music if no Spotify | Works |
 | `directions` | place, mode | Google Maps directions | Works |
 | `map` | place | Google Maps search | Works |
 | `open` | url | Opens any link or app URL scheme | Works |

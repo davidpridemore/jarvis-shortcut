@@ -92,6 +92,7 @@ function TEST_CASES(C) {
     j('35 Where am I', '"action":"whereami",' + say('')),
     j('36 Remember parking', '"action":"park",' + say('Parking spot saved.')),
     j('37 Find car', '"action":"findcar",' + say('Taking you to your car.')),
+    j('38b Spotify radio', '"action":"radio",' + say('Playing your Spotify radio.')),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
     j('40 Map search', '"action":"map","place":"pharmacy",' + say('Finding a pharmacy.')),
@@ -467,6 +468,15 @@ ifEnd(g);
 // chat: hand over to Claude voice mode
 g = ifStart(ACTION, IS, 'chat');
 act('com.anthropic.claude.OpenVoiceModeIntent', { AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'OpenVoiceModeIntent' }, UUID: U() });
+act('is.workflow.actions.exit', {});
+ifEnd(g);
+
+// radio: Spotify's own "Play Radio" action (takes no input; plays a station from your listening)
+g = ifStart(ACTION, IS, 'radio');
+act('com.spotify.client.CreateStationIntent', {
+  AppIntentDescriptor: { TeamIdentifier: '2FNC3A47ZF', BundleIdentifier: 'com.spotify.client', Name: 'Spotify', AppIntentIdentifier: 'CreateStationIntent' },
+  UUID: U(),
+});
 act('is.workflow.actions.exit', {});
 ifEnd(g);
 
