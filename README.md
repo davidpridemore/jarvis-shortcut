@@ -42,6 +42,11 @@ It understands English and German, including garbled dictation.
 
 ## Install on your iPhone
 
+**Download (latest release, open these links on the iPhone):**
+- [Jarvis.shortcut](https://github.com/davidpridemore/jarvis-shortcut/releases/latest/download/Jarvis.shortcut): the assistant
+- [Hey-Jarvis.shortcut](https://github.com/davidpridemore/jarvis-shortcut/releases/latest/download/Hey-Jarvis.shortcut): a one-step launcher for your voice trigger (see below)
+- [Jarvis-Test.shortcut](https://github.com/davidpridemore/jarvis-shortcut/releases/latest/download/Jarvis-Test.shortcut): tests every action
+
 1. Build and sign (see below), or take `Jarvis.shortcut` from the latest release.
 2. Put the file somewhere your iPhone can reach (iCloud Drive, Proton Drive, any cloud folder, AirDrop, email).
 3. On the iPhone, open the file from the Files app and tap **Add Shortcut**. Updating later: choose **Replace**.
@@ -84,9 +89,15 @@ the call and message tests.
 
 ## Start it with your voice (and other quick ways)
 
+**Point triggers at the launcher, not at Jarvis.** `Hey Jarvis` only runs the shortcut named
+"Jarvis". You install it once and never replace it, so your Vocal Shortcut, Action Button and
+Back Tap settings stay put when you update Jarvis. Vocal Shortcut recordings live only on the
+phone and can't be exported or backed up, so this is the way to keep them. Keep the main
+shortcut named exactly "Jarvis".
+
 **Vocal Shortcuts — say "Hey Jarvis" (recommended, iOS 18+)**
 1. Settings → Accessibility → **Vocal Shortcuts** → Set Up Vocal Shortcut.
-2. Choose **Shortcut** → **Jarvis**.
+2. Choose **Shortcut** → **Hey Jarvis**.
 3. Type the phrase "Hey Jarvis" and say it three times when asked.
 4. Short, distinct phrases are recognized best.
 
