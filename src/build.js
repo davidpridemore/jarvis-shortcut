@@ -155,7 +155,7 @@ text(variable('Repeat Item', prop('Date')), ': ', variable('Repeat Item'), ', hi
 const FORECAST = eachEnd(g);
 
 const emptyT = text('');
-// conversation memory between runs, kept in the Shortcuts folder (last ~3000 characters)
+// conversation memory between runs, kept in the Shortcuts folder (last ~1200 characters)
 const hfU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-history.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: hfU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(hfU, 'File'))), WFVariableName: 'History' });
 
@@ -249,6 +249,9 @@ if (TEST) {
   ifEnd(gGq);
   DICTATED = variable('Heard');
   g = ifStart(DICTATED, NO_VALUE); act('is.workflow.actions.exit', {}); ifEnd(g);
+  // noise: nothing with 2+ letters, or a known Whisper silence phrase -> end quietly
+  const nzU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^(?!.*(untertitel|amara\\.org|subtitles by|www\\.)).*\\p{L}{2}', text: tok(DICTATED), WFMatchTextCaseSensitive: false, UUID: nzU });
+  g = ifStart(out(nzU, 'Matches'), NO_VALUE); act('is.workflow.actions.exit', {}); ifEnd(g);
   // instant stop: a bare stop word ends Jarvis without asking Claude
   const qsU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*((ok|okay|alright|gut|ja)\\W+)?(stop|stopp|cancel|quit|exit|end|abort|never ?mind|that\'?s all|thanks|thank you|bye|abbrechen|beenden|ende|aufhören|halt|danke|tschüss|fertig|das war\'?s)\\W*$', text: tok(DICTATED), WFMatchTextCaseSensitive: false, UUID: qsU });
   g = ifStart(out(qsU, 'Matches'), HAS_VALUE); speak('Bye.', 'en-US', 'com.apple.siri.natural.simone'); act('is.workflow.actions.exit', {}); ifEnd(g);
@@ -795,7 +798,7 @@ g = ifStart(ACTION, IS, 'stop'); act('is.workflow.actions.exit', {}); ifEnd(g);
 // history
 const histT = text('Me: ', DICTATED, '\nClaude: ', SAY);
 act('is.workflow.actions.appendvariable', { WFInput: attach(histT), WFVariableName: 'History', UUID: U() });
-const hmU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '[\\s\\S]{0,3000}$', text: tok(text(variable('History'))), WFMatchTextCaseSensitive: false, UUID: hmU });
+const hmU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '[\\s\\S]{0,1200}$', text: tok(text(variable('History'))), WFMatchTextCaseSensitive: false, UUID: hmU });
 const hcU = U(); act('is.workflow.actions.text.combine', { text: attach(out(hmU, 'Matches')), WFTextSeparator: 'Custom', WFTextCustomSeparator: '', UUID: hcU });
 act('is.workflow.actions.setvariable', { WFInput: attach(out(hcU, 'Combined Text')), WFVariableName: 'History' });
 act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(variable('History'))), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-history.txt' });
