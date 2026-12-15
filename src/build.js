@@ -217,9 +217,9 @@ if (TEST) {
     act('is.workflow.actions.setvariable', { WFInput: attach(out(dtU, 'Dictated Text')), WFVariableName: 'Heard' });
     ifEnd(gDe);
   };
-  // Groq (Whisper large-v3) understands English, German and both mixed: record 6 seconds, upload, read back the text
+  // Groq (Whisper large-v3) understands English, German and both mixed: record 10 seconds, upload, read back the text
   const gGq = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
-  const recU = U(); act('is.workflow.actions.recordaudio', { WFRecordingCompression: 'Normal', WFRecordingStart: 'Immediately', WFRecordingEnd: 'After Time', WFRecordingTimeInterval: { Value: { Unit: 'sec', Magnitude: '6' }, WFSerializationType: 'WFQuantityFieldValue' }, UUID: recU });
+  const recU = U(); act('is.workflow.actions.recordaudio', { WFRecordingCompression: 'Normal', WFRecordingStart: 'Immediately', WFRecordingEnd: 'After Time', WFRecordingTimeInterval: { Value: { Unit: 'sec', Magnitude: '10' }, WFSerializationType: 'WFQuantityFieldValue' }, UUID: recU });
   const fileItem = (k, v) => ({ WFItemType: 5, WFKey: tok(k), WFValue: { Value: attach(v), WFSerializationType: 'WFTokenAttachmentParameterState' } });
   const textItem = (k, v) => ({ WFItemType: 0, WFKey: tok(k), WFValue: tok(v) });
   const gqU = U(); act('is.workflow.actions.downloadurl', {
