@@ -218,7 +218,7 @@ if (TEST) {
   // Groq (Whisper large-v3) understands English, German and both mixed: record (tap to stop), upload, read back the text
   const gGq = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
   const recU = U(); act('is.workflow.actions.recordaudio', { WFRecordingCompression: 'Normal', WFRecordingStart: 'Immediately', UUID: recU });
-  const fileItem = (k, v) => ({ WFItemType: 5, WFKey: tok(k), WFValue: { Value: v, WFSerializationType: 'WFTokenAttachmentParameterState' } });
+  const fileItem = (k, v) => ({ WFItemType: 5, WFKey: tok(k), WFValue: { Value: attach(v), WFSerializationType: 'WFTokenAttachmentParameterState' } });
   const textItem = (k, v) => ({ WFItemType: 0, WFKey: tok(k), WFValue: tok(v) });
   const gqU = U(); act('is.workflow.actions.downloadurl', {
     WFURL: 'https://api.groq.com/openai/v1/audio/transcriptions', WFHTTPMethod: 'POST', WFHTTPBodyType: 'Form',
