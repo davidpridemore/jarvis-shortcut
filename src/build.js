@@ -597,7 +597,7 @@ ifEnd(g);
 // radio: Spotify's own "Play Radio" action (takes no input; plays a station from your listening)
 g = ifStart(ACTION, IS, 'radio');
 // open Spotify first: in CarPlay playback only starts once the app is running
-act('is.workflow.actions.openapp', { WFAppIdentifier: 'com.spotify.client', WFSelectedApp: { BundleIdentifier: 'com.spotify.client', Name: 'Spotify', TeamIdentifier: '2FNC3A47ZF' } }); act('is.workflow.actions.delay', { WFDelayTime: 1 });
+act('is.workflow.actions.openapp', { WFAppIdentifier: 'com.spotify.client', WFSelectedApp: { BundleIdentifier: 'com.spotify.client', Name: 'Spotify', TeamIdentifier: '2FNC3A47ZF' } }); act('is.workflow.actions.delay', { WFDelayTime: 3 });
 act('com.spotify.client.CreateStationIntent', {
   AppIntentDescriptor: { TeamIdentifier: '2FNC3A47ZF', BundleIdentifier: 'com.spotify.client', Name: 'Spotify', AppIntentIdentifier: 'CreateStationIntent' },
   UUID: U(),
@@ -631,7 +631,7 @@ const muU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('query'))
 const gSp = ifStart(text(variable('Apps')), CONTAINS, 'Spotify');
 // Spotify's own "Create a Playlist" action: builds a playlist from the prompt and starts playing it
 // open Spotify first: in CarPlay playback only starts once the app is running
-act('is.workflow.actions.openapp', { WFAppIdentifier: 'com.spotify.client', WFSelectedApp: { BundleIdentifier: 'com.spotify.client', Name: 'Spotify', TeamIdentifier: '2FNC3A47ZF' } }); act('is.workflow.actions.delay', { WFDelayTime: 1 });
+act('is.workflow.actions.openapp', { WFAppIdentifier: 'com.spotify.client', WFSelectedApp: { BundleIdentifier: 'com.spotify.client', Name: 'Spotify', TeamIdentifier: '2FNC3A47ZF' } }); act('is.workflow.actions.delay', { WFDelayTime: 3 });
 act('com.spotify.client.CreatePlaylistIntent', {
   prompt: tok(D('query')),
   AppIntentDescriptor: { TeamIdentifier: '2FNC3A47ZF', BundleIdentifier: 'com.spotify.client', Name: 'Spotify', AppIntentIdentifier: 'CreatePlaylistIntent' },
