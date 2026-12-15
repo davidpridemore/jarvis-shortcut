@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     # A Mac runner signs with Apple's own shortcuts tool, so no signing website is needed.
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
