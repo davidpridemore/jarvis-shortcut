@@ -98,6 +98,7 @@ function TEST_CASES(C) {
     j('46 VPN Germany', '"action":"vpn","country":"Germany",' + say('Connecting the VPN to Germany.')),
     j('47 VPN off', '"action":"vpnoff",' + say('VPN disconnected.')),
     j('48 Move event', '"action":"editevent","title":"Jarvis test","start":"tomorrow at 11:00","end":"tomorrow at 12:00",' + say('Moving your Jarvis test event to eleven.')),
+    j('49 Voice message', '"action":"voicemsg","to":"', C, '",' + say('Recording a voice message. Tap stop when you are done.')),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
     j('40 Map search', '"action":"map","place":"pharmacy",' + say('Finding a pharmacy.')),
@@ -427,9 +428,31 @@ act('is.workflow.actions.sendmessage', {
   ShowWhenRun: false,
 });
 speak('Sent.', 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.exit', {});
 ifElse(gYes);
 speak("Okay, I didn't send it.", 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(gYes);
+ifEnd(gx);
+
+// voicemsg: record (tap stop when done), play nothing back, ask, send the recording as an iMessage attachment
+gx = ifStart(ACTION, IS, 'voicemsg');
+const vrU = U(); act('is.workflow.actions.recordaudio', { WFRecordingCompression: 'Normal', WFRecordingStart: 'Immediately', WFRecordingEnd: 'On Tap', UUID: vrU });
+speak(text('Send it to ', D('to'), '?'), 'en-US', 'com.apple.siri.natural.simone');
+const vcU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: vcU });
+const vyU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*(yes|yeah|yep|yup|sure|send|ok|okay|do it|go|ja|jo|passt|schick)', text: tok(out(vcU, 'Dictated Text')), WFMatchTextCaseSensitive: false, UUID: vyU });
+const gVy = ifStart(out(vyU, 'Matches'), HAS_VALUE);
+act('is.workflow.actions.sendmessage', {
+  IntentAppDefinition: { BundleIdentifier: 'com.apple.MobileSMS', Name: 'Messages', TeamIdentifier: '0000000000' },
+  WFSendMessageActionRecipients: attach(FOUND),
+  WFSendMessageContent: attach(out(vrU, 'Recorded Audio')),
+  AppIntentDescriptor: { TeamIdentifier: '0000000000', BundleIdentifier: 'com.apple.MobileSMS', Name: 'Messages', AppIntentIdentifier: 'SendMessageIntent' },
+  ShowWhenRun: false,
+});
+speak('Sent.', 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.exit', {});
+ifElse(gVy);
+speak("Okay, I didn't send it.", 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gVy);
 ifEnd(gx);
 
 gx = ifStart(ACTION, IS, 'call');
