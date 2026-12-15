@@ -246,6 +246,9 @@ if (TEST) {
   ifEnd(gGq);
   DICTATED = variable('Heard');
   g = ifStart(DICTATED, NO_VALUE); act('is.workflow.actions.exit', {}); ifEnd(g);
+  // instant stop: a bare stop word ends Jarvis without asking Claude
+  const qsU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*((ok|okay|alright|gut|ja)\\W+)?(stop|stopp|cancel|quit|exit|end|abort|never ?mind|that\'?s all|thanks|thank you|bye|abbrechen|beenden|ende|aufhören|halt|danke|tschüss|fertig|das war\'?s)\\W*$', text: tok(DICTATED), WFMatchTextCaseSensitive: false, UUID: qsU });
+  g = ifStart(out(qsU, 'Matches'), HAS_VALUE); speak('Bye.', 'en-US', 'com.apple.siri.natural.simone'); act('is.workflow.actions.exit', {}); ifEnd(g);
 }
 
 const promptFile = fs.existsSync(path.join(__dirname, 'prompt.local.txt')) ? 'prompt.local.txt' : 'prompt.txt';
