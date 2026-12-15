@@ -99,6 +99,8 @@ function TEST_CASES(C) {
     j('47 VPN off', '"action":"vpnoff",' + say('VPN disconnected.')),
     j('48 Move event', '"action":"editevent","title":"Jarvis test","start":"tomorrow at 11:00","end":"tomorrow at 12:00",' + say('Moving your Jarvis test event to eleven.')),
     j('49 Voice message', '"action":"voicemsg","to":"', C, '",' + say('Recording a voice message. Tap stop when you are done.')),
+    j('50 Denglish mode on', '"action":"listen","mode":"mix",' + say('Denglish mode. Each command records for 10 seconds.')),
+    j('51 Denglish mode off', '"action":"listen","mode":"en",' + say('Back to English.')),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
     j('40 Map search', '"action":"map","place":"pharmacy",' + say('Finding a pharmacy.')),
@@ -218,8 +220,9 @@ if (TEST) {
     act('is.workflow.actions.setvariable', { WFInput: attach(out(dtU, 'Dictated Text')), WFVariableName: 'Heard' });
     ifEnd(gDe);
   };
-  // Groq (Whisper large-v3) understands English, German and both mixed: record 10 seconds, upload, read back the text
-  const gGq = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
+  // Denglish mode ("mix", switched on by saying "Denglish"): Groq (Whisper large-v3) understands English, German and both mixed.
+  // Record 10 seconds, upload, read back the text. Otherwise Apple dictation, which stops when I stop talking.
+  const gGq = ifStart(text(variable('Listen')), IS, 'mix');
   const recU = U(); act('is.workflow.actions.recordaudio', { WFRecordingCompression: 'Normal', WFRecordingStart: 'Immediately', WFRecordingEnd: 'After Time', WFRecordingTimeInterval: { Value: { Unit: 'sec', Magnitude: '10' }, WFSerializationType: 'WFQuantityFieldValue' }, UUID: recU });
   const fileItem = (k, v) => ({ WFItemType: 5, WFKey: tok(k), WFValue: { Value: attach(v), WFSerializationType: 'WFTokenAttachmentParameterState' } });
   const textItem = (k, v) => ({ WFItemType: 0, WFKey: tok(k), WFValue: tok(v) });
@@ -316,6 +319,8 @@ speak(SAY, 'de-DE');
 ifElse(g);
 speak(SAY, 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(g);
+const gMx = ifStart(text(variable('Listen')), IS, 'mix');
+ifElse(gMx);
 const gLc = ifStart(D('lang'), HAS_VALUE);
 const gLd = ifStart(text(variable('Listen')), IS, tok(LANG));
 ifElse(gLd);
@@ -323,6 +328,7 @@ act('is.workflow.actions.setvariable', { WFInput: attach(LANG), WFVariableName: 
 act('is.workflow.actions.documentpicker.save', { WFInput: attach(LANG), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
 ifEnd(gLd);
 ifEnd(gLc);
+ifEnd(gMx);
 
 // editevent: move an existing event (searched among the next 7 days' events loaded above)
 g = ifStart(ACTION, IS, 'editevent');
@@ -749,6 +755,22 @@ act('is.workflow.actions.exit', {});
 ifElse(gCar);
 speak("I don't have a parking spot saved.", 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(gCar);
+ifEnd(g);
+
+// listen: switch how Jarvis listens: "en" or "de" (Apple dictation) or "mix" (Denglish via Groq)
+g = ifStart(ACTION, IS, 'listen');
+const gLm = ifStart(D('mode'), IS, 'mix');
+const gLg = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
+act('is.workflow.actions.setvariable', { WFInput: attach(text('mix')), WFVariableName: 'Listen' });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(text('mix')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
+ifElse(gLg);
+speak('Denglish needs Groq. Say setup and tick Groq.', 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gLg);
+ifElse(gLm);
+const lmT = text(D('mode'));
+act('is.workflow.actions.setvariable', { WFInput: attach(lmT), WFVariableName: 'Listen' });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(lmT), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
+ifEnd(gLm);
 ifEnd(g);
 
 // forget: clear the conversation memory

@@ -198,4 +198,4 @@ Spotify, Jarvis opens an Apple Music search.
 
 ## English, German and Denglish (Groq)
 
-Apple dictation understands one language at a time. Tick **Groq** in setup (say "setup" to redo it) and paste a free API key from [console.groq.com](https://console.groq.com) → API Keys. Jarvis then records you for 10 seconds, sends the recording to Groq's free Whisper large-v3, and gets back exactly what you said, in any mix of English and German. The key is stored only in your Shortcuts folder (jarvis-groq.txt). If Groq fails, Jarvis falls back to normal dictation.
+Apple dictation understands one language at a time, but stops as soon as you stop talking. For mixed speech, tick **Groq** in setup (say "setup" to redo it) and paste a free API key from [console.groq.com](https://console.groq.com) → API Keys. Then say **"Denglish"** to switch on Denglish mode: Jarvis records 10 seconds per command and Groq's free Whisper large-v3 transcribes any mix of English and German. Say **"English"** or **"Deutsch"** to switch back to dictation. The key is stored only in your Shortcuts folder (jarvis-groq.txt). If Groq fails, Jarvis falls back to dictation.

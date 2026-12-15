@@ -41,6 +41,7 @@ Status:
 | `radio` | — | Spotify "Play Radio": starts a station from your listening | Example |
 | `vpn` | country | Proton VPN: connect to a country | Example |
 | `vpnoff` | — | Proton VPN: disconnect | Example |
+| `listen` | mode (en, de, mix) | Switch listening: English, German, or Denglish via Groq | Example |
 | `forget` | — | Clears the conversation memory (jarvis-history.txt) | Example |
 | `music` | query | Spotify "Create a Playlist" from the request, plays immediately; Apple Music search if no Spotify | Example |
 | `directions` | place, mode | Google Maps directions | Works |
