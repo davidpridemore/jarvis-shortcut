@@ -235,6 +235,7 @@ if (TEST) {
   act('is.workflow.actions.setvariable', { WFInput: attach(text(out(gtU, 'Dictionary Value'))), WFVariableName: 'Heard' });
   ifElse(gOk);
   speak("Groq didn't understand that, using normal dictation.", 'en-US', 'com.apple.siri.natural.simone');
+  act('is.workflow.actions.showresult', { Text: tok(text('Groq replied: ', out(gqU, 'Contents of URL'))) });
   dictate();
   ifEnd(gOk);
   ifElse(gGq);
