@@ -167,6 +167,7 @@ function setupApps() {
   const gK = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
   const kU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'Paste your free Groq API key (console.groq.com → API Keys)', WFInputType: 'Text', UUID: kU });
   act('is.workflow.actions.documentpicker.save', { WFInput: attach(out(kU, 'Provided Input')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-groq.txt' });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(kU, 'Provided Input')), WFVariableName: 'GroqKey' });
   ifEnd(gK);
 }
 const cfgU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-apps.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: cfgU });
@@ -183,7 +184,15 @@ act('is.workflow.actions.setvariable', { WFInput: attach(text(out(lgU, 'File')))
 
 // Groq API key (only used when Groq is ticked in setup)
 const gkU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-groq.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: gkU });
+const gK0 = ifStart(out(gkU, 'File'), HAS_VALUE);
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(gkU, 'File'))), WFVariableName: 'GroqKey' });
+ifElse(gK0);
+const gK1 = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
+const k2U = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'Paste your free Groq API key (console.groq.com → API Keys)', WFInputType: 'Text', UUID: k2U });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(out(k2U, 'Provided Input')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-groq.txt' });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(k2U, 'Provided Input')), WFVariableName: 'GroqKey' });
+ifEnd(gK1);
+ifEnd(gK0);
 
 // ---------- LOOP ----------
 const loopG = U();
