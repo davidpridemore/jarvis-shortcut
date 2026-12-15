@@ -10,14 +10,27 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # A Mac runner signs with Apple's own shortcuts tool, so no signing website is needed.
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Build and sign all shortcuts
-        run: npm run all
+      - name: Build all shortcuts (unsigned)
+        run: |
+          npm run build
+          npm run build:test
+          npm run build:launcher
+      - name: Sign with Apple's shortcuts tool
+        run: |
+          for n in Jarvis Jarvis-Test Hey-Jarvis; do
+            cp "build/$n.plist" "build/$n-unsigned.shortcut"
+            shortcuts sign --mode anyone --input "build/$n-unsigned.shortcut" --output "build/$n.shortcut"
+            rm "build/$n-unsigned.shortcut"
+            head -c 4 "build/$n.shortcut" | grep -q AEA1
+          done
+          ls -la build
       - name: Publish as a pre-release
         env:
           GH_TOKEN: ${{ github.token }}
