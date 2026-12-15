@@ -632,6 +632,7 @@ act('is.workflow.actions.openapp', { WFAppIdentifier: 'com.spotify.client', WFSe
 act('com.spotify.client.CreatePlaylistIntent', {
   prompt: tok(D('query')),
   AppIntentDescriptor: { TeamIdentifier: '2FNC3A47ZF', BundleIdentifier: 'com.spotify.client', Name: 'Spotify', AppIntentIdentifier: 'CreatePlaylistIntent' },
+  ShowWhenRun: false,
   UUID: U(),
 });
 ifElse(gSp);
