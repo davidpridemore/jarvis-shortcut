@@ -10,8 +10,8 @@ permissions:
 
 jobs:
   build:
-    # A Mac runner signs with Apple's own shortcuts tool, so no signing website is needed.
-    runs-on: macos-15-intel
+    # macOS 26: the shortcut needs Shortcuts 5001 or newer to open. A Mac runner signs with Apple's own shortcuts tool, so no signing website is needed.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
