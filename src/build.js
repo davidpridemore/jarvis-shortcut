@@ -104,6 +104,7 @@ function TEST_CASES(C) {
     j('52 Read messages', '"action":"inbox","question":"Read my unread messages",' + say('Checking your messages.')),
     j('53 Use Locally AI', '"action":"assistant","name":"locally",' + say('Okay, Locally AI answers first now.')),
     j('54 Use Claude', '"action":"assistant","name":"claude",' + say('Okay, Claude answers first again.')),
+    j('55 German phrase', '"action":"say","de":"Wo ist der Bahnhof?",' + say('In German you would say:')),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
     j('40 Map search', '"action":"map","place":"pharmacy",' + say('Finding a pharmacy.')),
@@ -344,6 +345,10 @@ g = ifStart(LANG, IS, 'de');
 speak(SAY, 'de-DE');
 ifElse(g);
 speak(SAY, 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(g);
+// German words inside an English answer (translation help): spoken by the German voice
+g = ifStart(D('de'), HAS_VALUE);
+speak(text(D('de')), 'de-DE');
 ifEnd(g);
 const gMx = ifStart(text(variable('Listen')), IS, 'mix');
 ifElse(gMx);
