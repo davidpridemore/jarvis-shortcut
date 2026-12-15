@@ -800,7 +800,7 @@ ifEnd(g);
 
 // listen: switch how Jarvis listens: "en" or "de" (Apple dictation) or "mix" (Denglish via Groq)
 g = ifStart(ACTION, IS, 'listen');
-const gLm = ifStart(D('mode'), IS, 'mix');
+const gLm = ifStart(text(D('mode')), IS, 'mix');
 const gLg = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
 act('is.workflow.actions.setvariable', { WFInput: attach(text('mix')), WFVariableName: 'Listen' });
 act('is.workflow.actions.documentpicker.save', { WFInput: attach(text('mix')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
