@@ -102,6 +102,8 @@ function TEST_CASES(C) {
     j('50 Denglish mode on', '"action":"listen","mode":"mix",' + say('Denglish mode. Each command records for 10 seconds.')),
     j('51 Denglish mode off', '"action":"listen","mode":"en",' + say('Back to English.')),
     j('52 Read messages', '"action":"inbox","question":"Read my unread messages",' + say('Checking your messages.')),
+    j('53 Use Locally AI', '"action":"assistant","name":"locally",' + say('Okay, Locally AI answers first now.')),
+    j('54 Use Claude', '"action":"assistant","name":"claude",' + say('Okay, Claude answers first again.')),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
     j('40 Map search', '"action":"map","place":"pharmacy",' + say('Finding a pharmacy.')),
@@ -188,6 +190,10 @@ ifEnd(g);
 const lgU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-lang.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: lgU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(lgU, 'File'))), WFVariableName: 'Listen' });
 
+// main assistant: "claude" (default) or "locally", saved in jarvis-ai.txt
+const aiU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-ai.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: aiU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(aiU, 'File'))), WFVariableName: 'AI' });
+
 // Groq API key (only used when Groq is ticked in setup)
 const gkU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-groq.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: gkU });
 const gK0 = ifStart(out(gkU, 'File'), HAS_VALUE);
@@ -269,33 +275,49 @@ if (TEST) {
   act('is.workflow.actions.setvariable', { WFInput: attach(DICTATED), WFVariableName: 'Reply' });
 } else {
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Reply' });
-// Claude only when it's installed and the phone is online (no external IP = offline; asking Claude offline would stop the shortcut)
-const ipU = U(); act('is.workflow.actions.getipaddress', { WFIPAddressSourceOption: 'External', WFIPAddressTypeOption: 'IPv4', UUID: ipU });
-const gOn = ifStart(out(ipU, 'Current IP Address'), HAS_VALUE);
-const gCl = ifStart(text(variable('Apps')), CONTAINS, 'Claude');
-const claudeU = U();
-act('com.anthropic.claude.ClaudeAppIntentsExtension', {
-  message: tok(promptT),
-  AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeAppIntentsExtension' },
-  UUID: claudeU, ShowWhenRun: false,
-});
-act('is.workflow.actions.setvariable', { WFInput: attach(out(claudeU, 'Ask Claude')), WFVariableName: 'Reply' });
-ifEnd(gCl);
-ifEnd(gOn);
-// fallback: no usable JSON from Claude (offline, not installed, or bad reply) -> on-device Locally AI, if installed
+// main assistant from jarvis-ai.txt ("claude" default, or "locally"); the other one is the fallback
+const askClaude = () => {
+  // Claude only when it's installed and the phone is online (no external IP = offline; asking Claude offline would stop the shortcut)
+  const ipU = U(); act('is.workflow.actions.getipaddress', { WFIPAddressSourceOption: 'External', WFIPAddressTypeOption: 'IPv4', UUID: ipU });
+  const gOn = ifStart(out(ipU, 'Current IP Address'), HAS_VALUE);
+  const gCl = ifStart(text(variable('Apps')), CONTAINS, 'Claude');
+  const claudeU = U();
+  act('com.anthropic.claude.ClaudeAppIntentsExtension', {
+    message: tok(promptT),
+    AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeAppIntentsExtension' },
+    UUID: claudeU, ShowWhenRun: false,
+  });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(claudeU, 'Ask Claude')), WFVariableName: 'Reply' });
+  ifEnd(gCl);
+  ifEnd(gOn);
+};
+const askLocally = () => {
+  const gLo = ifStart(text(variable('Apps')), CONTAINS, 'Locally');
+  const locU = U();
+  act('app.locallyai.Locally.AskLocallyIntent', {
+    ShowWhenRun: false,
+    AppIntentDescriptor: { TeamIdentifier: 'D65G88RHWN', BundleIdentifier: 'app.locallyai.Locally', Name: 'Locally', AppIntentIdentifier: 'AskLocallyIntent' },
+    model: { title: { key: 'Ternary Bonsai (8B)' }, subtitle: { key: 'Ternary Bonsai (8B)' }, identifier: 'prism-ml/Ternary-Bonsai-8B-mlx-2bit' },
+    systemPrompt: '',
+    UUID: locU,
+    prompt: tok(promptT),
+  });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(locU, 'Ask Locally AI')), WFVariableName: 'Reply' });
+  ifEnd(gLo);
+};
+const gMainLo = ifStart(text(variable('AI')), IS, 'locally');
+askLocally();
+ifElse(gMainLo);
+askClaude();
+ifEnd(gMainLo);
+// fallback: no usable JSON from the main assistant (offline, not installed, or bad reply) -> the other one
 const chkU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(variable('Reply')), UUID: chkU });
 const gFb = ifStart(out(chkU, 'Dictionary', key('action')), NO_VALUE);
-const gLo = ifStart(text(variable('Apps')), CONTAINS, 'Locally');
-const locU = U();
-act('app.locallyai.Locally.AskLocallyIntent', {
-  ShowWhenRun: false,
-  AppIntentDescriptor: { TeamIdentifier: 'D65G88RHWN', BundleIdentifier: 'app.locallyai.Locally', Name: 'Locally', AppIntentIdentifier: 'AskLocallyIntent' },
-  model: { title: { key: 'Qwen 3.5 (2B)' }, subtitle: { key: 'Qwen 3.5 (2B)' }, identifier: 'mlx-community/Qwen3.5-2B-6bit' },
-  UUID: locU,
-  prompt: tok(promptT),
-});
-act('is.workflow.actions.setvariable', { WFInput: attach(out(locU, 'Ask Locally AI')), WFVariableName: 'Reply' });
-ifEnd(gLo);
+const gFbLo = ifStart(text(variable('AI')), IS, 'locally');
+askClaude();
+ifElse(gFbLo);
+askLocally();
+ifEnd(gFbLo);
 ifEnd(gFb);
 }
 const dictU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(variable('Reply')), UUID: dictU });
@@ -812,6 +834,13 @@ const lmT = text(D('mode'));
 act('is.workflow.actions.setvariable', { WFInput: attach(lmT), WFVariableName: 'Listen' });
 act('is.workflow.actions.documentpicker.save', { WFInput: attach(lmT), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
 ifEnd(gLm);
+ifEnd(g);
+
+// assistant: switch the main assistant ("claude" or "locally")
+g = ifStart(ACTION, IS, 'assistant');
+const asT = text(D('name'));
+act('is.workflow.actions.setvariable', { WFInput: attach(asT), WFVariableName: 'AI' });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(asT), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-ai.txt' });
 ifEnd(g);
 
 // forget: clear the conversation memory

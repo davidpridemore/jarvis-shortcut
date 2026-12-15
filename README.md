@@ -59,6 +59,8 @@ It understands English and German, including garbled dictation.
 
 ## Which AI answers, and app fallbacks
 
+Say **"use Locally"** to make on-device Locally AI (Ternary Bonsai 8B) the main assistant, so requests stop creating chats in the Claude app; Claude then only answers when Locally fails. Say **"use Claude"** to switch back. The choice is saved in `jarvis-ai.txt`.
+
 Shortcuts can't detect installed apps by itself, so Jarvis uses your setup answer:
 
 | Situation | What happens |
