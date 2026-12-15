@@ -16,7 +16,7 @@ Status:
 | `reminder` | title, due, list | Adds a reminder; with `list`, adds it to that Reminders list | Untested (list) |
 | `note` | body | Creates a note in Notes | Untested |
 | `message` | to, body | Looks up the contact, reads the text back, sends via Messages after "yes" | Example |
-| `voicemsg` | to | Records you (tap stop), asks, sends the audio by iMessage | Untested |
+| `voicemsg` | to | Records up to 30 s (or tap stop), asks, sends the audio by iMessage | Untested |
 | `whatsapp` | to, body | Same, via WhatsApp | Untested |
 | `signal` | to | Opens a Signal chat with the contact's number | Untested |
 | `call` | to | Calls the contact, preferring a mobile number | Example |

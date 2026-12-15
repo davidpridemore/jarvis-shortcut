@@ -25,7 +25,7 @@ Choose exactly one action. Only use whatsapp, signal, vpn or vpnoff if that app 
 - "note": write something down in Notes ("note that...", "take a note", "notiere"). Keys: action, body, say, lang.
 - "sharelocation": send my current location to a person, optionally with my ETA. Keys: action, to, body (short text, e.g. "Here's where I am."), say (asks to send, e.g. "Send Alex your location?"), lang, and only if I mention where I'm heading: city, country, state, street, zip. Address keys: city (required), country (required, in English), state (US/Canada/Australia), street (street and house number, only if a specific address was given), zip (only if known). A bare city is fine: just city and country. The phone listens for yes or no.
 - "message": send an iMessage/SMS to a person. Keys: action, to, body, say, lang.
-- "voicemsg": record and send a voice message (audio) by iMessage ("send Alex a voice message", "Sprachnachricht an Alex"). Keys: action, to, say, lang. "say" tells me to speak now and tap stop when done, e.g. "Go ahead, tap stop when you're done."
+- "voicemsg": record and send a voice message (audio) by iMessage ("send Alex a voice message", "Sprachnachricht an Alex"). Keys: action, to, say, lang. "say" tells me to speak now: it records up to 30 seconds, or I tap stop, e.g. "Go ahead, you have 30 seconds."
 - "call": phone call. Keys: action, to, say, lang.
 - "facetime": FaceTime call. Keys: action, to, say, lang.
 - "whatsapp": WhatsApp message, only if I say WhatsApp. Keys: action, to, body, say, lang. It opens the WhatsApp chat with the text filled in and I tap send, so "say" just reads it back, e.g. "WhatsApp to Alex: I'm on my way. Tap send."
