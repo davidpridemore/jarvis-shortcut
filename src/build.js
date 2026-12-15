@@ -444,7 +444,7 @@ const gVy = ifStart(out(vyU, 'Matches'), HAS_VALUE);
 act('is.workflow.actions.sendmessage', {
   IntentAppDefinition: { BundleIdentifier: 'com.apple.MobileSMS', Name: 'Messages', TeamIdentifier: '0000000000' },
   WFSendMessageActionRecipients: attach(FOUND),
-  WFSendMessageContent: attach(out(vrU, 'Recorded Audio')),
+  WFSendMessageContent: tok(out(vrU, 'Recorded Audio')),
   AppIntentDescriptor: { TeamIdentifier: '0000000000', BundleIdentifier: 'com.apple.MobileSMS', Name: 'Messages', AppIntentIdentifier: 'SendMessageIntent' },
   ShowWhenRun: false,
 });
