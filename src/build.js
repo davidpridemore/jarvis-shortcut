@@ -155,7 +155,7 @@ const emptyT = text('');
 act('is.workflow.actions.setvariable', { WFInput: attach(emptyT), WFVariableName: 'History' });
 
 // which optional apps are installed: asked once, saved in the Shortcuts folder as jarvis-apps.txt
-const APP_CHOICES = ['Claude', 'Locally AI', 'Google Maps', 'Spotify', 'WhatsApp', 'Signal', 'Proton VPN'];
+const APP_CHOICES = ['Claude', 'Locally AI', 'Google Maps', 'Spotify', 'WhatsApp', 'Signal', 'Proton VPN', 'Groq (English + German voice)'];
 function setupApps() {
   const lU = U(); act('is.workflow.actions.list', { WFItems: APP_CHOICES, UUID: lU });
   const chU = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(out(lU, 'List')), WFChooseFromListActionPrompt: 'Jarvis setup: which of these apps do you have?', WFChooseFromListActionSelectMultiple: true, UUID: chU });
@@ -163,6 +163,11 @@ function setupApps() {
   const appsT = text('Installed: ', out(cbU, 'Combined Text'));
   act('is.workflow.actions.documentpicker.save', { WFInput: attach(appsT), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-apps.txt' });
   act('is.workflow.actions.setvariable', { WFInput: attach(appsT), WFVariableName: 'Apps' });
+  // Groq: ask for the free API key once, keep it only in the Shortcuts folder on this phone
+  const gK = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
+  const kU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'Paste your free Groq API key (console.groq.com → API Keys)', WFInputType: 'Text', UUID: kU });
+  act('is.workflow.actions.documentpicker.save', { WFInput: attach(out(kU, 'Provided Input')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-groq.txt' });
+  ifEnd(gK);
 }
 const cfgU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-apps.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: cfgU });
 // check the File itself (an empty Text would count as a value), but keep Apps as Text so "contains" works
@@ -176,6 +181,10 @@ ifEnd(g);
 const lgU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-lang.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: lgU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(lgU, 'File'))), WFVariableName: 'Listen' });
 
+// Groq API key (only used when Groq is ticked in setup)
+const gkU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-groq.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: gkU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(gkU, 'File'))), WFVariableName: 'GroqKey' });
+
 // ---------- LOOP ----------
 const loopG = U();
 act('is.workflow.actions.repeat.count', { GroupingIdentifier: loopG, WFRepeatCount: TEST ? 60 : 10, WFControlFlowMode: 0 });
@@ -187,14 +196,41 @@ if (TEST) {
   const pickU = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(variable('Tests')), WFChooseFromListActionPrompt: 'Pick a test (Cancel to stop)', UUID: pickU });
   DICTATED = out(pickU, 'Chosen Item');
 } else {
-  // dictation understands one language at a time: listen in German after a German reply (remembered between runs)
-  const gDe = ifStart(text(variable('Listen')), IS, 'de');
-  const dtDe = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'de-DE', WFDictateTextStopListening: 'After Pause', UUID: dtDe });
-  act('is.workflow.actions.setvariable', { WFInput: attach(out(dtDe, 'Dictated Text')), WFVariableName: 'Heard' });
-  ifElse(gDe);
-  const dtU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: dtU });
-  act('is.workflow.actions.setvariable', { WFInput: attach(out(dtU, 'Dictated Text')), WFVariableName: 'Heard' });
-  ifEnd(gDe);
+  // Apple dictation understands one language at a time: listen in German after a German reply (remembered between runs)
+  const dictate = () => {
+    const gDe = ifStart(text(variable('Listen')), IS, 'de');
+    const dtDe = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'de-DE', WFDictateTextStopListening: 'After Pause', UUID: dtDe });
+    act('is.workflow.actions.setvariable', { WFInput: attach(out(dtDe, 'Dictated Text')), WFVariableName: 'Heard' });
+    ifElse(gDe);
+    const dtU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: dtU });
+    act('is.workflow.actions.setvariable', { WFInput: attach(out(dtU, 'Dictated Text')), WFVariableName: 'Heard' });
+    ifEnd(gDe);
+  };
+  // Groq (Whisper large-v3) understands English, German and both mixed: record (tap to stop), upload, read back the text
+  const gGq = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
+  const recU = U(); act('is.workflow.actions.recordaudio', { WFRecordingCompression: 'Normal', WFRecordingStart: 'Immediately', UUID: recU });
+  const fileItem = (k, v) => ({ WFItemType: 5, WFKey: tok(k), WFValue: { Value: v, WFSerializationType: 'WFTokenAttachmentParameterState' } });
+  const textItem = (k, v) => ({ WFItemType: 0, WFKey: tok(k), WFValue: tok(v) });
+  const gqU = U(); act('is.workflow.actions.downloadurl', {
+    WFURL: 'https://api.groq.com/openai/v1/audio/transcriptions', WFHTTPMethod: 'POST', WFHTTPBodyType: 'Form',
+    WFHTTPHeaders: dictField([['Authorization', tok(text('Bearer ', variable('GroqKey')))]]),
+    WFFormValues: { Value: { WFDictionaryFieldValueItems: [
+      fileItem('file', out(recU, 'Recorded Audio')),
+      textItem('model', 'whisper-large-v3'),
+      textItem('prompt', 'Mixed English and German, Denglisch. Ich brauche directions nach Edeka.'),
+    ] }, WFSerializationType: 'WFDictionaryFieldValue' },
+    UUID: gqU });
+  const gtU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(gqU, 'Contents of URL')), WFDictionaryKey: 'text', WFGetDictionaryValueType: 'Value', UUID: gtU });
+  const gqChk = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(out(gtU, 'Dictionary Value')), WFMatchTextCaseSensitive: false, UUID: gqChk });
+  const gOk = ifStart(out(gqChk, 'Matches'), HAS_VALUE);
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(out(gtU, 'Dictionary Value'))), WFVariableName: 'Heard' });
+  ifElse(gOk);
+  speak("Groq didn't understand that, using normal dictation.", 'en-US', 'com.apple.siri.natural.simone');
+  dictate();
+  ifEnd(gOk);
+  ifElse(gGq);
+  dictate();
+  ifEnd(gGq);
   DICTATED = variable('Heard');
   g = ifStart(DICTATED, NO_VALUE); act('is.workflow.actions.exit', {}); ifEnd(g);
 }

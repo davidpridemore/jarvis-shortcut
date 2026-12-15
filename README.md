@@ -54,7 +54,7 @@ It understands English and German, including garbled dictation.
    Tap **Always Allow** where offered so it stops asking. Replacing the shortcut with a new
    version can reset these, so expect one more round after each update.
 5. On the first run Jarvis asks **which apps you have** (Claude, Locally AI, Google Maps,
-   Spotify, WhatsApp, Signal, Proton VPN). Tick the ones installed. The answer is saved in
+   Spotify, WhatsApp, Signal, Proton VPN, Groq). Tick the ones installed. The answer is saved in
    `Shortcuts/jarvis-apps.txt` in iCloud Drive. Say "setup" any time to change it.
 
 ## Which AI answers, and app fallbacks
@@ -195,3 +195,7 @@ Jarvis uses Spotify's own **Create a Playlist** action: it builds a playlist fro
 asked for ("Slipknot", "Moskau by Dschinghis Khan", "Wheels on the Bus", "90s nu metal") and
 starts playing it right away. "Play some music" uses Spotify's **Play Radio** action. Without
 Spotify, Jarvis opens an Apple Music search.
+
+## English, German and Denglish (Groq)
+
+Apple dictation understands one language at a time. Tick **Groq** in setup (say "setup" to redo it) and paste a free API key from [console.groq.com](https://console.groq.com) → API Keys. Jarvis then records you (tap to stop), sends the recording to Groq's free Whisper large-v3, and gets back exactly what you said, in any mix of English and German. The key is stored only in your Shortcuts folder (jarvis-groq.txt). If Groq fails, Jarvis falls back to normal dictation.
