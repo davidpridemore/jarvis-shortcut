@@ -152,7 +152,9 @@ text(variable('Repeat Item', prop('Date')), ': ', variable('Repeat Item'), ', hi
 const FORECAST = eachEnd(g);
 
 const emptyT = text('');
-act('is.workflow.actions.setvariable', { WFInput: attach(emptyT), WFVariableName: 'History' });
+// conversation memory between runs, kept in the Shortcuts folder (last ~3000 characters)
+const hfU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-history.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: hfU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(hfU, 'File'))), WFVariableName: 'History' });
 
 // which optional apps are installed: asked once, saved in the Shortcuts folder as jarvis-apps.txt
 const APP_CHOICES = ['Claude', 'Locally AI', 'Google Maps', 'Spotify', 'WhatsApp', 'Signal', 'Proton VPN', 'Groq (English + German voice)'];
@@ -723,12 +725,23 @@ speak("I don't have a parking spot saved.", 'en-US', 'com.apple.siri.natural.sim
 ifEnd(gCar);
 ifEnd(g);
 
+// forget: clear the conversation memory
+g = ifStart(ACTION, IS, 'forget');
+const fgT = text('(new conversation)');
+act('is.workflow.actions.setvariable', { WFInput: attach(fgT), WFVariableName: 'History' });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(fgT), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-history.txt' });
+ifEnd(g);
+
 // stop
 g = ifStart(ACTION, IS, 'stop'); act('is.workflow.actions.exit', {}); ifEnd(g);
 
 // history
 const histT = text('Me: ', DICTATED, '\nClaude: ', SAY);
 act('is.workflow.actions.appendvariable', { WFInput: attach(histT), WFVariableName: 'History', UUID: U() });
+const hmU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '[\\s\\S]{0,3000}$', text: tok(text(variable('History'))), WFMatchTextCaseSensitive: false, UUID: hmU });
+const hcU = U(); act('is.workflow.actions.text.combine', { text: attach(out(hmU, 'Matches')), WFTextSeparator: 'Custom', WFTextCustomSeparator: '', UUID: hcU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(hcU, 'Combined Text')), WFVariableName: 'History' });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(variable('History'))), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-history.txt' });
 
 act('is.workflow.actions.repeat.count', { UUID: U(), GroupingIdentifier: loopG, WFControlFlowMode: 2 });
 

@@ -49,6 +49,7 @@ Choose exactly one action. Only use whatsapp, signal, vpn or vpnoff if that app 
 - "radio": start a Spotify radio station picked from my listening ("play some music", "play radio", "put something on", "play anything"). It plays right away but can't choose an artist. Only if Spotify is listed under Apps on my phone. Keys: action, say, lang.
 - "vpn": connect Proton VPN to a country ("VPN to the US", "connect VPN Germany"). Keys: action, country (country name in English: "United States", "Germany", "Switzerland"; default "Germany" if I don't say), say, lang.
 - "vpnoff": disconnect Proton VPN ("VPN off", "disconnect the VPN"). Keys: action, say, lang.
+- "forget": start a fresh conversation and forget what we talked about ("forget that", "new conversation", "vergiss das"). Keys: action, say, lang.
 - "music": play an artist, song, genre or mood on Spotify (Apple Music search if Spotify isn't listed under Apps). Spotify builds a playlist from query and starts it. Keys: action, query (short, real spelling, fix misheard names: "Slipknot", "Moskau by Dschinghis Khan", "Wheels on the Bus", "90s nu metal", "calm music for kids"), say, lang.
 - "directions": navigate somewhere (starts turn-by-turn in Google Maps). Keys: action, place (address or place name, plain words, add the city if useful), mode ("driving", "walking", "transit" or "bicycling"; default driving), say, lang.
 - "map": show or find a place in Google Maps ("where is", "find a pharmacy nearby"). Keys: action, place, say, lang.
