@@ -640,6 +640,8 @@ ifEnd(g);
 g = ifStart(ACTION, IS, 'directions');
 const drU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('place')), UUID: drU });
 const gGm = ifStart(text(variable('Apps')), CONTAINS, 'Google Maps');
+// open Google Maps first: CarPlay only follows the link once the app is running
+act('is.workflow.actions.openapp', { WFAppIdentifier: 'com.google.Maps', WFSelectedApp: { BundleIdentifier: 'com.google.Maps', Name: 'Google Maps', TeamIdentifier: 'EQHXZ8M8AV' } }); act('is.workflow.actions.delay', { WFDelayTime: 1 });
 act('is.workflow.actions.openurl', { WFInput: tok('https://www.google.com/maps/dir/?api=1&destination=', out(drU, 'URL Encoded Text'), '&travelmode=', D('mode'), '&dir_action=navigate') });
 ifElse(gGm);
 act('is.workflow.actions.openurl', { WFInput: tok('maps://?daddr=', out(drU, 'URL Encoded Text')) });
@@ -747,6 +749,8 @@ const fcarU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePat
 const CAR = out(fcarU, 'File');
 const gCar = ifStart(CAR, HAS_VALUE);
 const gGm3 = ifStart(text(variable('Apps')), CONTAINS, 'Google Maps');
+// open Google Maps first: CarPlay only follows the link once the app is running
+act('is.workflow.actions.openapp', { WFAppIdentifier: 'com.google.Maps', WFSelectedApp: { BundleIdentifier: 'com.google.Maps', Name: 'Google Maps', TeamIdentifier: 'EQHXZ8M8AV' } }); act('is.workflow.actions.delay', { WFDelayTime: 1 });
 act('is.workflow.actions.openurl', { WFInput: tok('https://www.google.com/maps/dir/?api=1&destination=', text(CAR), '&travelmode=walking&dir_action=navigate') });
 ifElse(gGm3);
 act('is.workflow.actions.openurl', { WFInput: tok('maps://?daddr=', text(CAR), '&dirflg=w') });
