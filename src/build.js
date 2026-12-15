@@ -686,6 +686,11 @@ toggle('dnd', { Enabled: 1, FocusModes: FM }, { Enabled: 0, FocusModes: FM }, 'i
 toggle('wifi', { OnValue: true }, { OnValue: false }, 'is.workflow.actions.wifi.set');
 toggle('bluetooth', { OnValue: true }, { OnValue: false }, 'is.workflow.actions.bluetooth.set');
 toggle('lowpower', { OnValue: true }, { OnValue: false }, 'is.workflow.actions.lowpowermode.set');
+toggle('airplane', { OnValue: true }, { OnValue: false }, 'is.workflow.actions.airplanemode.set');
+toggle('cellular', { OnValue: true }, { OnValue: false }, 'is.workflow.actions.cellulardata.set');
+toggle('darkmode', { operation: 'set', style: 'dark' }, { operation: 'set', style: 'light' }, 'is.workflow.actions.appearance');
+toggle('rotationlock', { OnValue: true }, { OnValue: false }, 'is.workflow.actions.orientationlock.set');
+toggle('nightshift', { OnValue: true }, { OnValue: false }, 'is.workflow.actions.nightshift.set');
 ifEnd(g);
 
 // battery

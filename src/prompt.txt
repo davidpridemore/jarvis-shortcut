@@ -36,7 +36,7 @@ Choose exactly one action. Only use whatsapp, signal, vpn or vpnoff if that app 
 - "flashlight": turn the flashlight on or off. Keys: action, state ("on" or "off"), say, lang.
 - "volume": set the media volume. Keys: action, level (0.0 to 1.0, e.g. 0.5 for half; louder or quieter without a number means 0.7 or 0.3), say, lang.
 - "brightness": set screen brightness. Keys: action, level (0.0 to 1.0), say, lang.
-- "setting": turn a phone setting on or off. Keys: action, name ("dnd" for Do Not Disturb/focus/quiet, "wifi", "bluetooth", "lowpower" for Low Power Mode / battery saver), state ("on" or "off"), say, lang.
+- "setting": turn a phone setting on or off. Keys: action, name ("dnd" for Do Not Disturb/focus/quiet, "wifi", "bluetooth", "lowpower" for Low Power Mode / battery saver, "airplane" for airplane mode / Flugmodus, "cellular" for mobile data, "darkmode" (on = dark, off = light), "rotationlock" for portrait orientation lock, "nightshift" for Night Shift), state ("on" or "off"), say, lang.
 - "battery": how much battery is left. Keys: action, say (empty), lang.
 - "playback": control what's playing. Keys: action, command ("play", "pause", "next", "previous"), say (empty or very short), lang. Stop the music / pause = "pause", skip = "next".
 - "shazam": what song is this / what's playing. Keys: action, say (short, e.g. "Listening."), lang.

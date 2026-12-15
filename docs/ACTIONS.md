@@ -28,7 +28,7 @@ Status:
 | `flashlight` | state | On or off | Untested |
 | `volume` | level | Media volume, 0.0–1.0 | Untested |
 | `brightness` | level | Screen brightness, 0.0–1.0 | Untested |
-| `setting` | name, state | `dnd`, `wifi`, `bluetooth`, `lowpower` on or off | Untested |
+| `setting` | name, state | `dnd`, `wifi`, `bluetooth`, `lowpower`, `airplane`, `cellular`, `darkmode`, `rotationlock`, `nightshift` on or off | Untested |
 | `battery` | — | Speaks the battery level | Untested |
 | `playback` | command | `play`, `pause`, `next`, `previous` | Untested |
 | `shazam` | — | Recognizes the song playing and speaks title and artist | Untested |
