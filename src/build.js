@@ -101,6 +101,7 @@ function TEST_CASES(C) {
     j('49 Voice message', '"action":"voicemsg","to":"', C, '",' + say('Recording a voice message for up to 30 seconds. Tap stop when you are done.')),
     j('50 Denglish mode on', '"action":"listen","mode":"mix",' + say('Denglish mode. Each command records for 10 seconds.')),
     j('51 Denglish mode off', '"action":"listen","mode":"en",' + say('Back to English.')),
+    j('52 Read messages', '"action":"inbox","question":"Read my unread messages",' + say('Checking your messages.')),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
     j('40 Map search', '"action":"map","place":"pharmacy",' + say('Finding a pharmacy.')),
@@ -740,6 +741,30 @@ speak(out(rcU, 'Ask Claude'), 'de-DE');
 ifElse(gRde);
 speak(out(rcU, 'Ask Claude'), 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(gRde);
+ifEnd(g);
+
+// inbox: read texts saved by the "Jarvis Inbox" automation (jarvis-inbox.txt), answer with a second Claude call
+g = ifStart(ACTION, IS, 'inbox');
+const ibU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-inbox.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: ibU });
+const gIb = ifStart(out(ibU, 'File'), HAS_VALUE);
+const ibmU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '[\\s\\S]{0,4000}$', text: tok(text(out(ibU, 'File'))), WFMatchTextCaseSensitive: false, UUID: ibmU });
+const ibcU = U(); act('is.workflow.actions.text.combine', { text: attach(out(ibmU, 'Matches')), WFTextSeparator: 'Custom', WFTextCustomSeparator: '', UUID: ibcU });
+const icU = U();
+act('com.anthropic.claude.ClaudeAppIntentsExtension', {
+  message: tok('You are a voice assistant reading my text messages to me. Answer in 1-5 short spoken sentences, plain text, no lists or markdown, no phone numbers. Language: ', D('lang'), '. Now: ', TODAY, '. Request: ', D('question'),
+    '\n\nMessages I received, oldest first, one per line as "date | sender | text". Lines "--- read ---" mark where I last asked; messages after the last marker are new/unread. If the request is for unread or new messages, only use those; if there are none, say so.\n', out(ibcU, 'Combined Text')),
+  AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeAppIntentsExtension' },
+  UUID: icU, ShowWhenRun: false,
+});
+const gIde = ifStart(LANG, IS, 'de');
+speak(out(icU, 'Ask Claude'), 'de-DE');
+ifElse(gIde);
+speak(out(icU, 'Ask Claude'), 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gIde);
+act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-inbox.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('--- read ---\n')) });
+ifElse(gIb);
+speak("No messages saved yet. Set up the Jarvis Inbox automation first, it's in the readme.", 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gIb);
 ifEnd(g);
 
 // where am I

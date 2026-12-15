@@ -199,3 +199,13 @@ Spotify, Jarvis opens an Apple Music search.
 ## English, German and Denglish (Groq)
 
 Apple dictation understands one language at a time, but stops as soon as you stop talking. For mixed speech, tick **Groq** in setup (say "setup" to redo it) and paste a free API key from [console.groq.com](https://console.groq.com) → API Keys. Then say **"Denglish"** to switch on Denglish mode: Jarvis records 10 seconds per command and Groq's free Whisper large-v3 transcribes any mix of English and German. Say **"English"** or **"Deutsch"** to switch back to dictation. The key is stored only in your Shortcuts folder (jarvis-groq.txt). If Groq fails, Jarvis falls back to dictation.
+
+## Reading your text messages (Jarvis Inbox)
+
+Shortcuts can't read the Messages app, so a small helper saves texts as they arrive:
+
+1. Install **Jarvis Inbox** ([download](https://github.com/davidpridemore/jarvis-shortcut/releases/latest/download/Jarvis-Inbox.shortcut)).
+2. Shortcuts → **Automation** → **+** → **Message**. Pick the senders (or leave it open if your iOS allows), choose **Run Immediately**, then **New Blank Automation** → add **Run Shortcut** → **Jarvis Inbox**, and set its input to **Shortcut Input**.
+3. Ask Jarvis "read my messages", "any new messages?", or "what did Alex last write?".
+
+Only texts that arrive after step 2 are saved, in `jarvis-inbox.txt` in your Shortcuts folder. "Unread" means new since you last asked Jarvis. Delete the file any time to clear it.
