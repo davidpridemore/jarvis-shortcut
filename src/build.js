@@ -577,7 +577,8 @@ act('is.workflow.actions.exit', {});
 ifEnd(g);
 g = ifStart(ACTION, IS, 'open');
 const ouU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(D('url')), WFReplaceTextFind: '^calshow:.*$', WFReplaceTextReplace: 'calshow:', WFReplaceTextRegularExpression: true, UUID: ouU });
-act('is.workflow.actions.openurl', { WFInput: tok(out(ouU, 'Updated Text')) });
+const ou2U = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(ouU, 'Updated Text')), WFReplaceTextFind: '^([A-Za-z][A-Za-z0-9+.-]*)://$', WFReplaceTextReplace: '$1://open', WFReplaceTextRegularExpression: true, UUID: ou2U });
+act('is.workflow.actions.openurl', { WFInput: tok(out(ou2U, 'Updated Text')) });
 act('is.workflow.actions.exit', {});
 ifEnd(g);
 
