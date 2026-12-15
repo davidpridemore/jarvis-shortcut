@@ -10,39 +10,14 @@ permissions:
 
 jobs:
   build:
-    # macOS 26: the shortcut needs Shortcuts 5001 or newer to open. A Mac runner signs with Apple's own shortcuts tool, so no signing website is needed.
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Build all shortcuts (unsigned)
-        run: |
-          npm run build
-          npm run build:test
-          npm run build:launcher
-      - name: Sign with Apple's shortcuts tool
-        run: |
-          sw_vers
-          sign() { shortcuts sign --mode anyone --input "$1" --output "$2" 2>&1 | grep -v "Unrecognized attribute" || true; head -c 4 "$2" 2>/dev/null | grep -q AEA1; }
-          for n in Jarvis Jarvis-Test Hey-Jarvis; do
-            u="build/$n-unsigned.shortcut"; o="build/$n.shortcut"
-            cp "build/$n.plist" "$u"
-            if ! sign "$u" "$o"; then
-              echo "$n: lowering the minimum Shortcuts version and retrying"
-              plutil -replace WFWorkflowMinimumClientVersion -integer 900 "$u"
-              plutil -replace WFWorkflowMinimumClientVersionString -string 900 "$u"
-              if ! sign "$u" "$o"; then
-                echo "$n: also setting the client version to 2000 and retrying"
-                plutil -replace WFWorkflowClientVersion -string 2000 "$u"
-                sign "$u" "$o" || { echo "$n: could not be signed"; exit 1; }
-              fi
-            fi
-            rm "$u"
-            echo "$n: signed"
-          done
-          ls -la build
+      - name: Build and sign all shortcuts
+        run: npm run all
       - name: Publish as a pre-release
         env:
           GH_TOKEN: ${{ github.token }}
