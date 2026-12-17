@@ -126,6 +126,8 @@ function TEST_CASES(C) {
     j('61 More to say', '"action":"more",' + say('Go on.')),
     j('62 Several list items', '"action":"reminder","list":"Jarvis Test List","items":["Oregano","Roma tomatoes","Chicken breast"],' + say('Added oregano, Roma tomatoes and chicken breast to Jarvis Test List.')),
     j('63 Photo to list', '"action":"read","source":"camera","list":"Jarvis Test List","question":"Add all the items on this list",' + say('Point the camera at the list.')),
+    j('64 Remove reminder', '"action":"removereminder","titles":["First item"],"mode":"remove",' + say('Removed First item.')),
+    j('65 Check off reminder', '"action":"removereminder","titles":["Second item"],"mode":"complete",' + say('Checked off Second item.')),
     j('58 Spanish reply', '"action":"say","say":"Hola, ¿en qué te puedo ayudar?","lang":"es"}'),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
@@ -467,6 +469,32 @@ ifEnd(gRI);
 ifElse(gRL);
 act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(D('title')), WFAlertEnabled: 'Alert', WFAlertCustomTime: tok(DUE), UUID: U() });
 ifEnd(gRL);
+ifEnd(g);
+
+// removereminder: delete or check off open reminders whose title matches one of "titles"
+g = ifStart(ACTION, IS, 'removereminder');
+act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Removed' });
+const rrU = U(); act('is.workflow.actions.filter.reminders', {
+  WFContentItemLimitEnabled: true, WFContentItemLimitNumber: 500, UUID: rrU,
+  WFContentItemFilter: { Value: { WFActionParameterFilterTemplates: [{ Operator: 4, Values: { Bool: false }, Removable: true, Property: 'Is Completed' }], WFActionParameterFilterPrefix: 1, WFContentPredicateBoundedDate: false }, WFSerializationType: 'WFContentPredicateTableTemplate' },
+});
+// one loop (no nesting): the reminder's title must appear as a whole line in the titles list
+const rtjU = U(); act('is.workflow.actions.text.combine', { text: attach(D('titles')), WFTextSeparator: 'New Lines', UUID: rtjU });
+const TL = text('\n', out(rtjU, 'Combined Text'), '\n');
+const rrg = eachStart(out(rrU, 'Reminders'));
+const gRm = ifStart(TL, CONTAINS, tok('\n', variable('Repeat Item', prop('Title')), '\n'));
+const gCp = ifStart(text(D('mode')), IS, 'complete');
+act('is.workflow.actions.setters.reminders', { WFReminderContentItemIsCompleted: true, WFInput: attach(variable('Repeat Item')), WFContentItemPropertyName: 'Is Completed', Mode: 'Set', UUID: U() });
+ifElse(gCp);
+act('is.workflow.actions.removereminders', { WFInputReminders: attach(variable('Repeat Item')) });
+ifEnd(gCp);
+act('is.workflow.actions.appendvariable', { WFInput: attach(text(variable('Repeat Item', prop('Title')))), WFVariableName: 'Removed', UUID: U() });
+ifEnd(gRm);
+eachEnd(rrg);
+const rmChk = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(text(variable('Removed'))), WFMatchTextCaseSensitive: false, UUID: rmChk });
+const gRmN = ifStart(out(rmChk, 'Matches'), NO_VALUE);
+speakAs(text("I couldn't find a reminder called ", D('titles'), '.'), LANG);
+ifEnd(gRmN);
 ifEnd(g);
 
 // note

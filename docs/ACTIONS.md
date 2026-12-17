@@ -47,6 +47,7 @@ Status:
 | `talklong` | seconds | Next request is recorded for that long (tap stop to finish early), transcribed by Groq | Example |
 | `more` | — | "I still have more to say": Jarvis says "Go on." and treats your next message as part of the same request | Example |
 | `newlist` | name, items | Creates a Reminders list, optionally with first items (iOS 18+) | Example |
+| `removereminder` | titles, mode (remove, complete) | Deletes or checks off open reminders with those exact titles | Example |
 | `assistant` | name (claude, locally) | Main assistant, saved in jarvis-ai.txt; the other is the fallback | Example |
 | `forget` | — | Clears the conversation memory (jarvis-history.txt) | Example |
 | `music` | query | Spotify "Create a Playlist" from the request, plays immediately; Apple Music search if no Spotify | Example |
