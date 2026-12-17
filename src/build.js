@@ -121,6 +121,7 @@ function TEST_CASES(C) {
     j('55 Mixed voices', '"action":"say","parts":[{"lang":"en","text":"In German you would say:"},{"lang":"de","text":"Wo ist der Bahnhof?"},{"lang":"en","text":"and in Spanish:"},{"lang":"es","text":"¿Dónde está la estación?"}],' + say('In German you would say: Wo ist der Bahnhof? And in Spanish: ¿Dónde está la estación?')),
     j('56 German voice for everything', '"action":"voice","name":"de",' + say('Okay, the German voice reads everything now.')),
     j('57 Normal voices', '"action":"voice","name":"auto",' + say('Okay, every language in its own voice again.')),
+    j('59 New list', '"action":"newlist","name":"Jarvis Test List","items":["First item","Second item"],' + say('Made a new list called Jarvis Test List with two items.')),
     j('58 Spanish reply', '"action":"say","say":"Hola, ¿en qué te puedo ayudar?","lang":"es"}'),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
@@ -875,6 +876,19 @@ g = ifStart(ACTION, IS, 'assistant');
 const asT = text(D('name'));
 act('is.workflow.actions.setvariable', { WFInput: attach(asT), WFVariableName: 'AI' });
 act('is.workflow.actions.documentpicker.save', { WFInput: attach(asT), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-ai.txt' });
+ifEnd(g);
+
+// newlist: create a Reminders list (Reminders' own Create List action, iOS 18+), optionally with first items
+g = ifStart(ACTION, IS, 'newlist');
+const clU = U(); act('com.apple.reminders.TTRCreateListAppIntent', {
+  name: tok(D('name')), UUID: clU,
+  AppIntentDescriptor: { TeamIdentifier: '0000000000', BundleIdentifier: 'com.apple.reminders', Name: 'Reminders', AppIntentIdentifier: 'TTRCreateListAppIntent' },
+});
+const gIt = ifStart(D('items'), HAS_VALUE);
+const ig = eachStart(D('items'));
+act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(variable('Repeat Item')), WFCalendarDescriptor: attach(out(clU, 'Create List')), UUID: U() });
+eachEnd(ig);
+ifEnd(gIt);
 ifEnd(g);
 
 // voice: who reads replies: "auto" (each language its own voice), or one voice for everything ("de", "es", "en")
