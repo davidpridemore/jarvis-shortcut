@@ -31,7 +31,11 @@ The shortcut is generated from code (`src/build.js`), so it can be built and sig
 | Camera & screen | "What is this?" (Claude camera), "Read this sign", "Translate this menu", "Summarize my screen" |
 | Apps & web | "Open Instagram", "Search the web for…" |
 
-It understands English and German, including garbled dictation.
+It understands English, German and Spanish, including mixed speech like Denglish or Spanglish
+and garbled dictation (see [Voices and Spanish](#voices-and-spanish)).
+
+**Help wanted:** CarPlay, especially music, is the weakest part. See
+[Help wanted: CarPlay](#help-wanted-carplay).
 
 ## Requirements
 
@@ -197,6 +201,22 @@ Jarvis uses Spotify's own **Create a Playlist** action: it builds a playlist fro
 asked for ("Slipknot", "Moskau by Dschinghis Khan", "Wheels on the Bus", "90s nu metal") and
 starts playing it right away. "Play some music" uses Spotify's **Play Radio** action. Without
 Spotify, Jarvis opens an Apple Music search.
+
+## Help wanted: CarPlay
+
+Jarvis runs in CarPlay (start it with "Hey Siri, Jarvis" or a Vocal Shortcut), but music is
+unreliable there:
+
+- Spotify doesn't always open or start playing when a shortcut asks it to. Jarvis opens the app
+  and waits 3 seconds before the Create a Playlist / Play Radio actions, which helps but
+  doesn't fix it.
+- Spotify's Shortcuts actions are limited: there is no "play this artist / song / album" action,
+  only Create a Playlist and Play Radio.
+- Without Spotify, Jarvis only opens an Apple Music search page, which doesn't play anything.
+
+If you've found a reliable way to start music from a shortcut in CarPlay, with Spotify, Apple
+Music or another app, please open an issue or a pull request. The music code is in
+`src/build.js` (search for `'music'` and `'radio'`).
 
 ## English, German and Denglish (Groq)
 
