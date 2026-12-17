@@ -124,6 +124,8 @@ function TEST_CASES(C) {
     j('59 New list', '"action":"newlist","name":"Jarvis Test List","items":["First item","Second item"],' + say('Made a new list called Jarvis Test List with two items.')),
     j('60 Talk for 1 minute', '"action":"talklong","seconds":"60",' + say('Go ahead, you have one minute. Tap stop when you are done.')),
     j('61 More to say', '"action":"more",' + say('Go on.')),
+    j('62 Several list items', '"action":"reminder","list":"Jarvis Test List","items":["Oregano","Roma tomatoes","Chicken breast"],' + say('Added oregano, Roma tomatoes and chicken breast to Jarvis Test List.')),
+    j('63 Photo to list', '"action":"read","source":"camera","list":"Jarvis Test List","question":"Add all the items on this list",' + say('Point the camera at the list.')),
     j('58 Spanish reply', '"action":"say","say":"Hola, ¿en qué te puedo ayudar?","lang":"es"}'),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
@@ -296,6 +298,8 @@ if (TEST) {
   dictate();
   ifEnd(gGq);
   ifEnd(gLong);
+  const ddU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(variable('Heard')), WFReplaceTextFind: '(?s)^\\s*(.{4,}?)[\\s.,!?]*\\1[\\s.,!?]*$', WFReplaceTextReplace: '$1', WFReplaceTextRegularExpression: true, UUID: ddU });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(ddU, 'Updated Text')), WFVariableName: 'Heard' });
   DICTATED = variable('Heard');
   g = ifStart(DICTATED, NO_VALUE); act('is.workflow.actions.exit', {}); ifEnd(g);
   // noise: nothing with 2+ letters, or a known Whisper silence phrase -> end quietly
@@ -440,7 +444,13 @@ g = ifStart(ACTION, IS, 'reminder');
 const DUE = getDates(text(D('due')));
 const RL = text(D('list'));
 const gRL = ifStart(D('list'), HAS_VALUE);
+const gRI = ifStart(D('items'), HAS_VALUE);
+const rig = eachStart(D('items'));
+act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(variable('Repeat Item')), WFCalendarItemCalendar: tok(RL), UUID: U() });
+eachEnd(rig);
+ifElse(gRI);
 act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(D('title')), WFCalendarItemCalendar: tok(RL), UUID: U() });
+ifEnd(gRI);
 ifElse(gRL);
 act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(D('title')), WFAlertEnabled: 'Alert', WFAlertCustomTime: tok(DUE), UUID: U() });
 ifEnd(gRL);
@@ -807,6 +817,25 @@ const rpU = U(); act('is.workflow.actions.takephoto', { WFCameraCaptureShowPrevi
 act('is.workflow.actions.setvariable', { WFInput: attach(out(rpU, 'Photo')), WFVariableName: 'Img' });
 ifEnd(gScr);
 const ocrU = U(); act('is.workflow.actions.extracttextfromimage', { WFImage: attach(variable('Img')), UUID: ocrU });
+const gRdL = ifStart(D('list'), HAS_VALUE);
+const rlU = U();
+act('com.anthropic.claude.ClaudeAppIntentsExtension', {
+  message: tok('List the items to buy or do from this text, one short item per line, nothing else: no numbering, no bullets, no comments. Fix obvious OCR errors. Keep the language of the text. Request: ', D('question'), '\n\nText found in the image:\n', out(ocrU, 'Text from Image')),
+  AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeAppIntentsExtension' },
+  UUID: rlU, ShowWhenRun: false,
+});
+const rsplU = U(); act('is.workflow.actions.text.split', { text: tok(out(rlU, 'Ask Claude')), WFTextSeparator: 'New Lines', UUID: rsplU });
+const rlg = eachStart(out(rsplU, 'Split Text'));
+const rlcU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\p{L}', text: tok(variable('Repeat Item')), WFMatchTextCaseSensitive: false, UUID: rlcU });
+const gRlc = ifStart(out(rlcU, 'Matches'), HAS_VALUE);
+act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(variable('Repeat Item')), WFCalendarItemCalendar: tok(text(D('list'))), UUID: U() });
+ifEnd(gRlc);
+eachEnd(rlg);
+const rjU = U(); act('is.workflow.actions.text.combine', { text: attach(out(rsplU, 'Split Text')), WFTextSeparator: 'Custom', WFTextCustomSeparator: ', ', UUID: rjU });
+const rdDone = text('Added to ', D('list'), ': ', out(rjU, 'Combined Text'), '.');
+speakAs(rdDone, LANG);
+act('is.workflow.actions.appendvariable', { WFInput: attach(text('\n(Photo read: ', rdDone, ')')), WFVariableName: 'History', UUID: U() });
+ifElse(gRdL);
 const rcU = U();
 act('com.anthropic.claude.ClaudeAppIntentsExtension', {
   message: tok('You are a voice assistant. Answer in 1-5 short spoken sentences, plain text, no lists or markdown. Language: ', D('lang'), '. Request: ', D('question'), '\n\nText found in the image:\n', out(ocrU, 'Text from Image')),
@@ -814,6 +843,8 @@ act('com.anthropic.claude.ClaudeAppIntentsExtension', {
   UUID: rcU, ShowWhenRun: false,
 });
 speakAs(out(rcU, 'Ask Claude'), LANG);
+act('is.workflow.actions.appendvariable', { WFInput: attach(text('\n(Text read: ', out(ocrU, 'Text from Image'), ')\n(Answer: ', out(rcU, 'Ask Claude'), ')')), WFVariableName: 'History', UUID: U() });
+ifEnd(gRdL);
 ifEnd(g);
 
 // inbox: read texts saved by the "Jarvis Inbox" automation (jarvis-inbox.txt), answer with a second Claude call
@@ -830,6 +861,7 @@ act('com.anthropic.claude.ClaudeAppIntentsExtension', {
   UUID: icU, ShowWhenRun: false,
 });
 speakAs(out(icU, 'Ask Claude'), LANG);
+act('is.workflow.actions.appendvariable', { WFInput: attach(text('\n(Messages answer: ', out(icU, 'Ask Claude'), ')')), WFVariableName: 'History', UUID: U() });
 act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-inbox.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('--- read ---\n')) });
 ifElse(gIb);
 speak("No messages saved yet. Set up the Jarvis Inbox automation first, it's in the readme.", 'en-US', 'com.apple.siri.natural.simone');
