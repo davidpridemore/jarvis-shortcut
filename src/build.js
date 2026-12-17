@@ -122,6 +122,8 @@ function TEST_CASES(C) {
     j('56 German voice for everything', '"action":"voice","name":"de",' + say('Okay, the German voice reads everything now.')),
     j('57 Normal voices', '"action":"voice","name":"auto",' + say('Okay, every language in its own voice again.')),
     j('59 New list', '"action":"newlist","name":"Jarvis Test List","items":["First item","Second item"],' + say('Made a new list called Jarvis Test List with two items.')),
+    j('60 Talk for 1 minute', '"action":"talklong","seconds":"60",' + say('Go ahead, you have one minute. Tap stop when you are done.')),
+    j('61 More to say', '"action":"more",' + say('Go on.')),
     j('58 Spanish reply', '"action":"say","say":"Hola, ¿en qué te puedo ayudar?","lang":"es"}'),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
@@ -258,10 +260,10 @@ if (TEST) {
   };
   // Denglish mode ("mix", switched on by saying "Denglish"): Groq (Whisper large-v3) understands English, German and both mixed.
   // Record 10 seconds, upload, read back the text. Otherwise Apple dictation, which stops when I stop talking.
-  const gGq = ifStart(text(variable('Listen')), IS, 'mix');
-  const recU = U(); act('is.workflow.actions.recordaudio', { WFRecordingCompression: 'Normal', WFRecordingStart: 'Immediately', WFRecordingEnd: 'After Time', WFRecordingTimeInterval: { Value: { Unit: 'sec', Magnitude: '10' }, WFSerializationType: 'WFQuantityFieldValue' }, UUID: recU });
   const fileItem = (k, v) => ({ WFItemType: 5, WFKey: tok(k), WFValue: { Value: attach(v), WFSerializationType: 'WFTokenAttachmentParameterState' } });
   const textItem = (k, v) => ({ WFItemType: 0, WFKey: tok(k), WFValue: tok(v) });
+  const groqListen = (secs) => {
+  const recU = U(); act('is.workflow.actions.recordaudio', { WFRecordingCompression: 'Normal', WFRecordingStart: 'Immediately', WFRecordingEnd: 'After Time', WFRecordingTimeInterval: { Value: { Unit: 'sec', Magnitude: secs }, WFSerializationType: 'WFQuantityFieldValue' }, UUID: recU });
   const gqU = U(); act('is.workflow.actions.downloadurl', {
     WFURL: 'https://api.groq.com/openai/v1/audio/transcriptions', WFHTTPMethod: 'POST', WFHTTPBodyType: 'Form',
     WFHTTPHeaders: dictField([['Authorization', tok(text('Bearer ', variable('GroqKey')))]]),
@@ -281,9 +283,19 @@ if (TEST) {
   act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-log.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | Groq failed: ', out(gqU, 'Contents of URL'), '\n')) });
   dictate();
   ifEnd(gOk);
+  };
+  // "let me talk for 5 minutes": the next recording runs for RecSecs seconds (tap stop to finish early), then RecSecs is cleared
+  const rsU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^\\d+$', text: tok(text(variable('RecSecs'))), WFMatchTextCaseSensitive: false, UUID: rsU });
+  const gLong = ifStart(out(rsU, 'Matches'), HAS_VALUE);
+  groqListen(variable('RecSecs'));
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'RecSecs' });
+  ifElse(gLong);
+  const gGq = ifStart(text(variable('Listen')), IS, 'mix');
+  groqListen('10');
   ifElse(gGq);
   dictate();
   ifEnd(gGq);
+  ifEnd(gLong);
   DICTATED = variable('Heard');
   g = ifStart(DICTATED, NO_VALUE); act('is.workflow.actions.exit', {}); ifEnd(g);
   // noise: nothing with 2+ letters, or a known Whisper silence phrase -> end quietly
@@ -889,6 +901,15 @@ const ig = eachStart(D('items'));
 act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(variable('Repeat Item')), WFCalendarDescriptor: attach(out(clU, 'Create List')), UUID: U() });
 eachEnd(ig);
 ifEnd(gIt);
+ifEnd(g);
+
+// talklong: record the next command for a set time (Groq transcribes it)
+g = ifStart(ACTION, IS, 'talklong');
+const gTg = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
+act('is.workflow.actions.setvariable', { WFInput: attach(text(D('seconds'))), WFVariableName: 'RecSecs' });
+ifElse(gTg);
+speak('Long recordings need Groq. Say setup and tick Groq.', 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gTg);
 ifEnd(g);
 
 // voice: who reads replies: "auto" (each language its own voice), or one voice for everything ("de", "es", "en")
