@@ -42,7 +42,8 @@ Status:
 | `radio` | — | Spotify "Play Radio": starts a station from your listening | Example |
 | `vpn` | country | Proton VPN: connect to a country | Example |
 | `vpnoff` | — | Proton VPN: disconnect | Example |
-| `listen` | mode (en, de, mix) | Switch listening: English, German, or Denglish via Groq | Example |
+| `listen` | mode (en, de, es, mix) | Switch listening: English, German, Spanish, or mixed via Groq | Example |
+| `voice` | name (auto, de, es, en) | Who reads replies: each language its own voice, or one voice for everything (saved in jarvis-voice.txt) | Example |
 | `assistant` | name (claude, locally) | Main assistant, saved in jarvis-ai.txt; the other is the fallback | Example |
 | `forget` | — | Clears the conversation memory (jarvis-history.txt) | Example |
 | `music` | query | Spotify "Create a Playlist" from the request, plays immediately; Apple Music search if no Spotify | Example |

@@ -202,6 +202,10 @@ Spotify, Jarvis opens an Apple Music search.
 
 Apple dictation understands one language at a time, but stops as soon as you stop talking. For mixed speech, tick **Groq** in setup (say "setup" to redo it) and paste a free API key from [console.groq.com](https://console.groq.com) → API Keys. Then say **"Denglish"** to switch on Denglish mode: Jarvis records 10 seconds per command and Groq's free Whisper large-v3 transcribes any mix of English and German. Say **"English"** or **"Deutsch"** to switch back to dictation. The key is stored only in your Shortcuts folder (jarvis-groq.txt). If Groq fails, Jarvis falls back to dictation.
 
+## Voices and Spanish
+
+Replies are read by an English, German or Spanish voice, matching the language. Mixed answers (say, an English explanation with German examples) are read piece by piece, each in its own voice. Say **"use the German voice"** to have the German voice read everything, so English sounds German-accented and German is pronounced right; **"normal voices"** switches back (saved in jarvis-voice.txt). Say **"Spanish"** / **"en español"** for Spanish replies and listening; Denglish mode also understands Spanish.
+
 ## Reading your text messages (Jarvis Inbox)
 
 Shortcuts can't read the Messages app, so a small helper saves texts as they arrive:
