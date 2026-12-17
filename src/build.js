@@ -249,6 +249,7 @@ act('is.workflow.actions.setvariable', { WFInput: attach(out(k2U, 'Provided Inpu
 ifEnd(gK1);
 ifEnd(gK0);
 
+// Inside the main Repeat loop, a nested Repeat with Each names its item "Repeat Item 2" ("Repeat Item" would be the last item of an earlier loop).
 // ---------- LOOP ----------
 const loopG = U();
 act('is.workflow.actions.repeat.count', { GroupingIdentifier: loopG, WFRepeatCount: TEST ? 60 : 10, WFControlFlowMode: 0 });
@@ -411,8 +412,8 @@ speakAs(SAY, LANG);
 ifElse(g);
 const gPt = ifStart(D('parts'), HAS_VALUE);
 const pg = eachStart(D('parts'));
-const ptU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(variable('Repeat Item')), WFDictionaryKey: 'text', WFGetDictionaryValueType: 'Value', UUID: ptU });
-const plU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(variable('Repeat Item')), WFDictionaryKey: 'lang', WFGetDictionaryValueType: 'Value', UUID: plU });
+const ptU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(variable('Repeat Item 2')), WFDictionaryKey: 'text', WFGetDictionaryValueType: 'Value', UUID: ptU });
+const plU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(variable('Repeat Item 2')), WFDictionaryKey: 'lang', WFGetDictionaryValueType: 'Value', UUID: plU });
 speakLang(text(out(ptU, 'Dictionary Value')), text(out(plU, 'Dictionary Value')));
 eachEnd(pg);
 ifElse(gPt);
@@ -461,7 +462,7 @@ const RL = text(D('list'));
 const gRL = ifStart(D('list'), HAS_VALUE);
 const gRI = ifStart(D('items'), HAS_VALUE);
 const rig = eachStart(D('items'));
-act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(variable('Repeat Item')), WFCalendarItemCalendar: tok(RL), UUID: U() });
+act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(variable('Repeat Item 2')), WFCalendarItemCalendar: tok(RL), UUID: U() });
 eachEnd(rig);
 ifElse(gRI);
 act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(D('title')), WFCalendarItemCalendar: tok(RL), UUID: U() });
@@ -482,13 +483,13 @@ const rrU = U(); act('is.workflow.actions.filter.reminders', {
 const rtjU = U(); act('is.workflow.actions.text.combine', { text: attach(D('titles')), WFTextSeparator: 'New Lines', UUID: rtjU });
 const TL = text('\n', out(rtjU, 'Combined Text'), '\n');
 const rrg = eachStart(out(rrU, 'Reminders'));
-const gRm = ifStart(TL, CONTAINS, tok('\n', variable('Repeat Item', prop('Title')), '\n'));
+const gRm = ifStart(TL, CONTAINS, tok('\n', variable('Repeat Item 2', prop('Title')), '\n'));
 const gCp = ifStart(text(D('mode')), IS, 'complete');
-act('is.workflow.actions.setters.reminders', { WFReminderContentItemIsCompleted: true, WFInput: attach(variable('Repeat Item')), WFContentItemPropertyName: 'Is Completed', Mode: 'Set', UUID: U() });
+act('is.workflow.actions.setters.reminders', { WFReminderContentItemIsCompleted: true, WFInput: attach(variable('Repeat Item 2')), WFContentItemPropertyName: 'Is Completed', Mode: 'Set', UUID: U() });
 ifElse(gCp);
-act('is.workflow.actions.removereminders', { WFInputReminders: attach(variable('Repeat Item')) });
+act('is.workflow.actions.removereminders', { WFInputReminders: attach(variable('Repeat Item 2')) });
 ifEnd(gCp);
-act('is.workflow.actions.appendvariable', { WFInput: attach(text(variable('Repeat Item', prop('Title')))), WFVariableName: 'Removed', UUID: U() });
+act('is.workflow.actions.appendvariable', { WFInput: attach(text(variable('Repeat Item 2', prop('Title')))), WFVariableName: 'Removed', UUID: U() });
 ifEnd(gRm);
 eachEnd(rrg);
 const rmChk = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(text(variable('Removed'))), WFMatchTextCaseSensitive: false, UUID: rmChk });
@@ -530,9 +531,9 @@ for (const field of ['Name', 'Nickname', 'Company']) {
 setPerson(last);   // an empty Contacts result: "nobody yet"
 const allU = U(); act('is.workflow.actions.filter.contacts', { UUID: allU });
 const gEach = eachStart(out(allU, 'Contacts'));
-const nick = text(variable('Repeat Item', prop('Nickname')), ' ', variable('Repeat Item', prop('Company')));
+const nick = text(variable('Repeat Item 2', prop('Nickname')), ' ', variable('Repeat Item 2', prop('Company')));
 const gHit = ifStart(nick, CONTAINS, tok(TO));
-setPerson(variable('Repeat Item'));
+setPerson(variable('Repeat Item 2'));
 ifEnd(gHit);
 eachEnd(gEach);
 while (pendingIfs.length) ifEnd(pendingIfs.pop());
@@ -664,7 +665,7 @@ speak(text('Right now: ', OW, ', ', { ...OW, Aggrandizements: prop('Temperature'
 ifElse(wNow);
 const wWk = ifStart(WHEN, IS, 'week');
 const wg = eachStart(OFC);
-text(variable('Repeat Item', dayFmt), ': ', variable('Repeat Item'), ', high ', variable('Repeat Item', prop('High')), ', low ', variable('Repeat Item', prop('Low')), ', ', variable('Repeat Item', prop('Precipitation Chance')), ' rain.');
+text(variable('Repeat Item 2', dayFmt), ': ', variable('Repeat Item 2'), ', high ', variable('Repeat Item 2', prop('High')), ', low ', variable('Repeat Item 2', prop('Low')), ', ', variable('Repeat Item 2', prop('Precipitation Chance')), ' rain.');
 speak(text(eachEnd(wg)), 'en-US', 'com.apple.siri.natural.simone');
 ifElse(wWk);
 const idxU = U(); act('is.workflow.actions.math', { WFInput: tok(WHEN), WFMathOperation: '+', WFMathOperand: 1, UUID: idxU });
@@ -867,9 +868,9 @@ act('com.anthropic.claude.ClaudeAppIntentsExtension', {
 });
 const rsplU = U(); act('is.workflow.actions.text.split', { text: tok(out(rlU, 'Ask Claude')), WFTextSeparator: 'New Lines', UUID: rsplU });
 const rlg = eachStart(out(rsplU, 'Split Text'));
-const rlcU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\p{L}', text: tok(variable('Repeat Item')), WFMatchTextCaseSensitive: false, UUID: rlcU });
+const rlcU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\p{L}', text: tok(variable('Repeat Item 2')), WFMatchTextCaseSensitive: false, UUID: rlcU });
 const gRlc = ifStart(out(rlcU, 'Matches'), HAS_VALUE);
-act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(variable('Repeat Item')), WFCalendarItemCalendar: tok(text(D('list'))), UUID: U() });
+act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(variable('Repeat Item 2')), WFCalendarItemCalendar: tok(text(D('list'))), UUID: U() });
 ifEnd(gRlc);
 eachEnd(rlg);
 const rjU = U(); act('is.workflow.actions.text.combine', { text: attach(out(rsplU, 'Split Text')), WFTextSeparator: 'Custom', WFTextCustomSeparator: ', ', UUID: rjU });
@@ -972,7 +973,7 @@ const clU = U(); act('com.apple.reminders.TTRCreateListAppIntent', {
 act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-lists.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text(D('name'), '\n')) });
 const gIt = ifStart(D('items'), HAS_VALUE);
 const ig = eachStart(D('items'));
-act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(variable('Repeat Item')), WFCalendarDescriptor: attach(out(clU, 'Create List')), UUID: U() });
+act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(variable('Repeat Item 2')), WFCalendarDescriptor: attach(out(clU, 'Create List')), UUID: U() });
 eachEnd(ig);
 ifEnd(gIt);
 ifEnd(g);
