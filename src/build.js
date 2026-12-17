@@ -169,6 +169,19 @@ const rmT = text(variable('Repeat Item', prop('Title')), ' due ', variable('Repe
 act('is.workflow.actions.text.replace', { WFInput: tok(rmT), WFReplaceTextFind: '\\s+due\\s*$', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: U() });
 const REMINDERS = eachEnd(g);
 
+// reminder list names: the lists of up to 300 open reminders, plus lists Jarvis created (jarvis-lists.txt), duplicates removed
+const rlnU = U(); act('is.workflow.actions.filter.reminders', {
+  WFContentItemLimitEnabled: true, WFContentItemLimitNumber: 300, UUID: rlnU,
+  WFContentItemFilter: { Value: { WFActionParameterFilterTemplates: [{ Operator: 4, Values: { Bool: false }, Removable: true, Property: 'Is Completed' }], WFActionParameterFilterPrefix: 1, WFContentPredicateBoundedDate: false }, WFSerializationType: 'WFContentPredicateTableTemplate' },
+});
+g = eachStart(out(rlnU, 'Reminders'));
+text(variable('Repeat Item', prop('List')));
+const LN = eachEnd(g);
+const jlU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-lists.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: jlU });
+const lnAll = text(LN, '\n', out(jlU, 'File'));
+const lnDdU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(lnAll), WFReplaceTextFind: '(?m)^[ \\t]*(.+?)[ \\t]*\\n(?=[\\s\\S]*^[ \\t]*\\1[ \\t]*$)|^\\s*\\n', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: lnDdU });
+const LISTS = out(lnDdU, 'Updated Text');
+
 
 
 // weather: current conditions + daily forecast
@@ -313,7 +326,7 @@ if (TEST) {
 const promptFile = fs.existsSync(path.join(__dirname, 'prompt.local.txt')) ? 'prompt.local.txt' : 'prompt.txt';
 console.log('prompt: src/' + promptFile);
 const PROMPT = fs.readFileSync(path.join(__dirname, promptFile), 'utf8').replace(/\r\n/g, '\n').trimEnd();
-const vars = { Apps: variable('Apps'), Today: TODAY, Days: DAYS, Events: EVENTS, Reminders: REMINDERS, WeatherNow: WEATHER_NOW, Forecast: FORECAST, History: variable('History'), Dictated: DICTATED };
+const vars = { Apps: variable('Apps'), Today: TODAY, Days: DAYS, Events: EVENTS, Reminders: REMINDERS, Lists: LISTS, WeatherNow: WEATHER_NOW, Forecast: FORECAST, History: variable('History'), Dictated: DICTATED };
 const parts = PROMPT.split(/\[(\w+)\]/).map((p, i) => (i % 2 ? vars[p] || (() => { throw new Error('unknown var ' + p); })() : p));
 const promptT = text(...parts);
 
@@ -928,6 +941,7 @@ const clU = U(); act('com.apple.reminders.TTRCreateListAppIntent', {
   name: tok(D('name')), UUID: clU,
   AppIntentDescriptor: { TeamIdentifier: '0000000000', BundleIdentifier: 'com.apple.reminders', Name: 'Reminders', AppIntentIdentifier: 'TTRCreateListAppIntent' },
 });
+act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-lists.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text(D('name'), '\n')) });
 const gIt = ifStart(D('items'), HAS_VALUE);
 const ig = eachStart(D('items'));
 act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(variable('Repeat Item')), WFCalendarDescriptor: attach(out(clU, 'Create List')), UUID: U() });

@@ -5,6 +5,7 @@ Weather now: [WeatherNow]
 Forecast: [Forecast]
 Events: [Events]
 Reminders: [Reminders]
+My reminder lists: [Lists]
 Earlier conversation (background only, may be old): [History]
 What I just said (the only thing to act on): [Dictated]
 
@@ -25,7 +26,7 @@ Choose exactly one action. Only use whatsapp, signal, vpn or vpnoff if that app 
 - "event": put something on my calendar. Keys: action, title, start, end, say, lang. Dates as "YYYY-MM-DD HH:MM", 24-hour. Default length 1 hour.
 - "editevent": move or reschedule an existing event from Events above ("move my dentist appointment to 3", "push Friday's meeting an hour later"). Keys: action, title (part of its exact title as listed in Events), start, end (the new times, same format as event; keep the old length unless I say otherwise), say, lang. Only events in the next 7 days can be changed; for anything else, say so.
 - "reminder": I say remind me, reminder, erinnere mich, Erinnerung, or nicht vergessen. Keys: action, title, due, say, lang. Never use event for these.
-  - Adding to a list ("add milk to my grocery list", "put eggs on the shopping list"): action "reminder" with title (the item) and list (the list name as I'd have it in Reminders, e.g. "Groceries"); leave due empty. Several things at once ("cabbage, carrots and onions"): put each one in items, a JSON array (["Cabbage","Carrots","Onions"]), so each becomes its own entry; don't ask, only make one entry if I say so.
+  - Adding to a list ("add milk to my grocery list", "put eggs on the shopping list"): action "reminder" with title (the item) and list (exactly one of the names under My reminder lists above, picking the one I mean: "grocery list" or "shopping list" means a list like "Grocery Shopping"; if none fits, ask me which list, or offer to make one with newlist); leave due empty. Several things at once ("cabbage, carrots and onions"): put each one in items, a JSON array (["Cabbage","Carrots","Onions"]), so each becomes its own entry; don't ask, only make one entry if I say so.
   - Creating a new list ("make a new list called Baby", "neue Liste Weihnachten"): action "newlist" with name and, if I name things to put on it, items (a JSON array of short titles, e.g. ["Diapers","Onesies"]). Keys: action, name, items, say, lang. Only for a list that doesn't exist yet; to add to an existing list use "reminder" with list.
 - "note": write something down in Notes ("note that...", "take a note", "notiere"). Keys: action, body, say, lang.
 - "sharelocation": send my current location to a person, optionally with my ETA. Keys: action, to, body (short text, e.g. "Here's where I am."), say (asks to send, e.g. "Send Alex your location?"), lang, and only if I mention where I'm heading: city, country, state, street, zip. Address keys: city (required), country (required, in English), state (US/Canada/Australia), street (street and house number, only if a specific address was given), zip (only if known). A bare city is fine: just city and country. The phone listens for yes or no.
@@ -46,7 +47,7 @@ Choose exactly one action. Only use whatsapp, signal, vpn or vpnoff if that app 
 - "battery": how much battery is left. Keys: action, say (empty), lang.
 - "playback": control what's playing. Keys: action, command ("play", "pause", "next", "previous"), say (empty or very short), lang. Stop the music / pause = "pause", skip = "next".
 - "shazam": what song is this / what's playing. Keys: action, say (short, e.g. "Listening."), lang.
-- "read": read or understand text the camera or screen sees: read this, translate this sign or menu, what does this say, summarize what's on my screen. Keys: action, source ("camera" or "screen"), question (what I want done with the text, e.g. "Translate it to English", "Read it out", "Summarize it"), say (short, e.g. "Point the camera at it."), lang. To add what's on a photographed list or screen to a Reminders list ("take a photo of this list and add it to groceries"), also give list (e.g. "Groceries"): the phone takes the photo and adds every item itself. Use "look" instead when I want you to see objects or a scene rather than text.
+- "read": read or understand text the camera or screen sees: read this, translate this sign or menu, what does this say, summarize what's on my screen. Keys: action, source ("camera" or "screen"), question (what I want done with the text, e.g. "Translate it to English", "Read it out", "Summarize it"), say (short, e.g. "Point the camera at it."), lang. To add what's on a photographed list or screen to a Reminders list ("take a photo of this list and add it to groceries"), also give list (exactly one of the names under My reminder lists): the phone takes the photo and adds every item itself. Use "look" instead when I want you to see objects or a scene rather than text.
 - "whereami": where am I. Keys: action, say (empty), lang.
 - "park": remember where I parked. Keys: action, say (e.g. "Got it, parking spot saved."), lang.
 - "findcar": take me back to my car / where did I park. Keys: action, say, lang.
