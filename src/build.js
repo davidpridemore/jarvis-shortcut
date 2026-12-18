@@ -277,7 +277,7 @@ if (TEST) {
     ifEnd(gDe);
   };
   // Denglish mode ("mix", switched on by saying "Denglish"): Groq (Whisper large-v3) understands English, German and both mixed.
-  // Record 10 seconds, upload, read back the text. Otherwise Apple dictation, which stops when I stop talking.
+  // Record 15 seconds, upload, read back the text. Otherwise Apple dictation, which stops when I stop talking.
   const fileItem = (k, v) => ({ WFItemType: 5, WFKey: tok(k), WFValue: { Value: attach(v), WFSerializationType: 'WFTokenAttachmentParameterState' } });
   const textItem = (k, v) => ({ WFItemType: 0, WFKey: tok(k), WFValue: tok(v) });
   const groqListen = (secs) => {
@@ -288,11 +288,28 @@ if (TEST) {
     WFFormValues: { Value: { WFDictionaryFieldValueItems: [
       fileItem('file', out(recU, 'Recorded Audio')),
       textItem('model', 'whisper-large-v3'),
-      textItem('prompt', 'Mixed English, German and sometimes Spanish. Ich brauche directions nach Edeka. ¿Dónde está el Bahnhof?'),
+      // no Spanish in the hint: it made Whisper write German as Spanish ("¿Quién ha…" for "Wer hat…")
+      textItem('prompt', 'Mixed English and German. Ich brauche directions nach Edeka.'),
+      // verbose_json adds no_speech_prob per segment, so silence can be told apart from Whisper's made-up sentences
+      textItem('response_format', 'verbose_json'),
+      textItem('temperature', '0'),
     ] }, WFSerializationType: 'WFDictionaryFieldValue' },
     UUID: gqU });
   const gtU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(gqU, 'Contents of URL')), WFDictionaryKey: 'text', WFGetDictionaryValueType: 'Value', UUID: gtU });
   const gqChk = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(out(gtU, 'Dictionary Value')), WFMatchTextCaseSensitive: false, UUID: gqChk });
+  // silence: Whisper invents sentences ("I'm going to the airport") from a quiet recording. If Groq answered with
+  // segments but none is likely speech (no_speech_prob under 0.6), treat it as silence: Heard stays empty and Jarvis ends.
+  const segU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '"segments"', text: tok(text(out(gqU, 'Contents of URL'))), WFMatchTextCaseSensitive: false, UUID: segU });
+  const spU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '"no_speech_prob"\\s*:\\s*(0(\\.[0-5]\\d*)?|\\d+(\\.\\d+)?[eE]-\\d+)\\s*[,}]', text: tok(text(out(gqU, 'Contents of URL'))), WFMatchTextCaseSensitive: false, UUID: spU });
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Silent' });
+  const gSeg = ifStart(out(segU, 'Matches'), HAS_VALUE);
+  const gNoSp = ifStart(out(spU, 'Matches'), NO_VALUE);
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'Silent' });
+  ifEnd(gNoSp);
+  ifEnd(gSeg);
+  const gSil = ifStart(text(variable('Silent')), IS, 'yes');
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Heard' });
+  ifElse(gSil);
   const gOk = ifStart(out(gqChk, 'Matches'), HAS_VALUE);
   act('is.workflow.actions.setvariable', { WFInput: attach(text(out(gtU, 'Dictionary Value'))), WFVariableName: 'Heard' });
   ifElse(gOk);
@@ -301,6 +318,7 @@ if (TEST) {
   act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-log.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | Groq failed: ', out(gqU, 'Contents of URL'), '\n')) });
   dictate();
   ifEnd(gOk);
+  ifEnd(gSil);
   };
   // "let me talk for 5 minutes": the next recording runs for RecSecs seconds (tap stop to finish early), then RecSecs is cleared
   const rsU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^\\d+$', text: tok(text(variable('RecSecs'))), WFMatchTextCaseSensitive: false, UUID: rsU });
@@ -309,7 +327,7 @@ if (TEST) {
   act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'RecSecs' });
   ifElse(gLong);
   const gGq = ifStart(text(variable('Listen')), IS, 'mix');
-  groqListen('10');
+  groqListen('15');
   ifElse(gGq);
   dictate();
   ifEnd(gGq);
