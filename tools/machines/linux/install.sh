@@ -24,6 +24,7 @@ touch "$HOME/.ssh/authorized_keys"; chmod 600 "$HOME/.ssh/authorized_keys"
 body="$(awk '{print $2}' <<<"$key")"
 grep -v -F "$body" "$HOME/.ssh/authorized_keys" > "$HOME/.ssh/authorized_keys.new" || true
 echo "command=\"$dest/run.sh\",restrict $key" >> "$HOME/.ssh/authorized_keys.new"
+chmod 600 "$HOME/.ssh/authorized_keys.new"   # sshd ignores the file if others can write it (umask 002)
 mv "$HOME/.ssh/authorized_keys.new" "$HOME/.ssh/authorized_keys"
 echo "Key added, limited to $dest/run.sh"
 
