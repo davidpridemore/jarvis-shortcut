@@ -33,7 +33,7 @@ Status:
 | `battery` | — | Speaks the battery level | Untested |
 | `playback` | command | `play`, `pause`, `next`, `previous` | Untested |
 | `shazam` | — | Recognizes the song playing and speaks title and artist | Untested |
-| `read` | source, question | Photo (`camera`) or screenshot (`screen`) → text recognition → Claude answers `question` about the text | Untested |
+| `read` | source, question | Photo (`camera`) or screenshot (`screen`). With Groq, its vision model looks at the picture itself; otherwise text recognition → Claude answers `question` about the text, told it cannot see the picture | Untested |
 | `look` | — | Opens the Claude camera | Example |
 | `camera` | — | Takes a photo and saves it | Untested |
 | `whereami` | — | Speaks your street and city | Untested |
@@ -56,6 +56,7 @@ Status:
 | `directions` | place, mode | Google Maps directions | Works |
 | `map` | place | Google Maps search | Works |
 | `open` | url | Opens any link or app URL scheme | Works |
+| `app` | name | Opens an installed app by its name (Open App), for apps without a known URL scheme | Needs phone test |
 | `chat` | — | Opens Claude voice mode | Example |
 | `setup` | — | Asks again which apps you have | Untested |
 | `stop` | — | Ends the conversation | Works |

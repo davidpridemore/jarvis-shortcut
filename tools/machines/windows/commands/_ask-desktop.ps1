@@ -4,10 +4,25 @@
 # It's (re)made here on first use, so these commands arrive with the nightly update and need no install step.
 function Invoke-Desktop([string]$Action, [string]$Value = '', [int]$Wait = 20) {
   $name = $env:COMPUTERNAME.ToLower()
-  $me = "$env:USERDOMAIN\$env:USERNAME"
+  # Who is signed in at the screen. Under OpenSSH, CIM can come back empty and USERDOMAIN can be missing or
+  # different, which made lock fail on the first phone test: compare only the user-name part, and fall back
+  # to the owner of explorer.exe in the console session, then to "query user".
   $console = try { (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).UserName } catch { $null }
+  if (-not $console) {
+    $console = try {
+      $ex = Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" -ErrorAction Stop | Select-Object -First 1
+      if ($ex) { $o = Invoke-CimMethod -InputObject $ex -MethodName GetOwner -ErrorAction Stop; if ($o.User) { "$($o.Domain)\$($o.User)" } }
+    } catch { $null }
+  }
+  if (-not $console) {
+    $q = try { (query user 2>$null) -match '^\s*>?\S+\s+console\s' | Select-Object -First 1 } catch { $null }
+    if ($q) { $console = "$name\" + (($q -replace '^\s*>?', '') -split '\s+')[0] }
+  }
   if (-not $console) { return "Nobody is signed in on $name, so I can't reach its screen or sound." }
-  if ($console -ne $me) { return "$console is signed in on $name, not $env:USERNAME, so I can't reach its screen or sound." }
+  $consoleUser = ($console -split '\\')[-1]
+  if ($consoleUser -ne $env:USERNAME) { return "$console is signed in on $name, not $env:USERNAME, so I can't reach its screen or sound." }
+  # the task runs as the signed-in account, spelled the way Windows reports it
+  $me = $console
 
   $worker = Join-Path $PSScriptRoot '_desktop.ps1'
   $psArgs = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $worker + '"'
