@@ -125,7 +125,7 @@ model: gemma4:26b
 
 ### Benchmark: how well does a model run Jarvis?
 
-`tools/bench/bench.js` sends Jarvis's real prompt with 66 test requests (`tools/bench/cases.js`: everyday
+`tools/bench/bench.js` sends Jarvis's real prompt with 67 test requests (`tools/bench/cases.js`: everyday
 commands, commands for your computers, German and mixed speech, follow-ups, stop words, a crisis check) to a model and checks each JSON
 reply: the right action, the right fields, the right language and mixed-language parts. The calendar,
 reminders and weather are made up, so results can be shared.
