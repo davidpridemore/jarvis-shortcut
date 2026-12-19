@@ -195,6 +195,11 @@ command from its `commands` folder by name. Claude picks the name; it can never 
    ```
    Claude sees the names and descriptions, never the logins.
 
+Both install scripts also set up a nightly update (4:17, and after a restart or a missed night): it pulls `main`
+from GitHub into a clone of its own and copies new or changed commands, so you only run the install script
+again when a change needs new sudo rules on Linux. Logs: `~/.local/state/jarvis-update.log` and
+`C:\ProgramData\jarvis\update.log`. This means whoever can push to `main` can change what these scripts do.
+
 `status` answers in one or two sentences, problems first ("One problem on media-box: Immich isn't answering.
 Everything else is fine."). On Linux it checks disks (90% full is a problem), memory, failed systemd services,
 Jellyfin (answers, API key, a failed library scan in the last two days, who is watching), Immich (if
