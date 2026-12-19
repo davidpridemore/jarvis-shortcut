@@ -1118,6 +1118,30 @@ act('is.workflow.actions.setvariable', { WFInput: attach(out(mAskU, 'Provided In
 ifEnd(gNoM);
 const mUsrU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[^@]+(?=@)', text: tok(text(variable('MachLogin'))), WFMatchTextCaseSensitive: false, UUID: mUsrU });
 const mHstU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?<=@)\\S+', text: tok(text(variable('MachLogin'))), WFMatchTextCaseSensitive: false, UUID: mHstU });
+// save-photos: the photo picker or the latest photos, each sent as the input of its own SSH call
+const gSph = ifStart(D('command'), IS, 'save-photos');
+const gPkp = ifStart(D('pick'), IS, 'yes');
+const spSelU = U(); act('is.workflow.actions.selectphoto', { WFSelectMultiplePhotos: true, UUID: spSelU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(spSelU, 'Photos')), WFVariableName: 'Pics' });
+ifElse(gPkp);
+const spLatU = U(); act('is.workflow.actions.getlastphoto', { WFGetLatestPhotoCount: attach(text(D('count'))), WFGetLatestPhotosActionIncludeScreenshots: true, UUID: spLatU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(spLatU, 'Latest Photos')), WFVariableName: 'Pics' });
+ifEnd(gPkp);
+const sphG = eachStart(variable('Pics'));
+const spNmU = U(); act('is.workflow.actions.getitemname', { WFInput: attach(variable('Repeat Item 2')), UUID: spNmU });
+const spB64U = U(); act('is.workflow.actions.base64encode', { WFInput: attach(text(out(spNmU, 'Name'))), WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None', UUID: spB64U });
+const spSshU = U(); act('is.workflow.actions.runsshscript', {
+  WFSSHScript: tok(text('save-photos ', out(spB64U, 'Base64 Encoded'))), WFInput: attach(variable('Repeat Item 2')),
+  WFSSHHost: tok(text(out(mHstU, 'Matches'))), WFSSHPort: '22', WFSSHUser: tok(text(out(mUsrU, 'Matches'))),
+  WFSSHAuthenticationType: 'SSH Key', UUID: spSshU });
+const spOutU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(text(out(spSshU, 'Shell Script Result'))), WFMatchTextCaseSensitive: false, UUID: spOutU });
+const gSop = ifStart(out(spOutU, 'Matches'), HAS_VALUE);
+speak(out(spSshU, 'Shell Script Result'), 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gSop);
+eachEnd(sphG);
+const spCntU = U(); act('is.workflow.actions.count', { WFCountType: 'Items', Input: attach(variable('Pics')), UUID: spCntU });
+speak(text('Sent ', out(spCntU, 'Count'), ' photos to ', D('machine'), '.'), 'en-US', 'com.apple.siri.natural.simone');
+ifElse(gSph);
 const mB64U = U(); act('is.workflow.actions.base64encode', { WFInput: attach(text(D('find'), '\n', D('title'), '\n', D('year'))), WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None', UUID: mB64U });
 const msshU = U(); act('is.workflow.actions.runsshscript', {
   WFSSHScript: tok(text(D('command'), ' ', out(mB64U, 'Base64 Encoded'))),
@@ -1127,6 +1151,7 @@ const mOutU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '
 const gMo = ifStart(out(mOutU, 'Matches'), HAS_VALUE);
 speak(out(msshU, 'Shell Script Result'), 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(gMo);
+ifEnd(gSph);
 ifEnd(g);
 
 // newlist: create a Reminders list (Reminders' own Create List action, iOS 18+), optionally with first items

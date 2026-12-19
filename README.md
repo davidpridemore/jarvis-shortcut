@@ -31,7 +31,7 @@ The shortcut is generated from code (`src/build.js`), so it can be built and sig
 | Camera & screen | "What is this?" (Claude camera), "Read this sign", "Translate this menu", "Summarize my screen" |
 | Apps & web | "Open Instagram", "Search the web for…" |
 | Your own AI | "Use my PC" (your own model, e.g. Ollama), "Use Groq", "Debug mode on" ([details](#bring-your-own-model)) |
-| Your computers | "Shut down the Linux box", "Scan the Jellyfin libraries", "Super Mario Bros is the wrong movie, it's Gone with the Wind" ([details](#control-your-computers)) |
+| Your computers | "Shut down the Linux box", "Scan the Jellyfin libraries", "Send my last 5 photos to Linux", "Super Mario Bros is the wrong movie, it's Gone with the Wind" ([details](#control-your-computers)) |
 
 It understands English, German and Spanish, including mixed speech like Denglish or Spanglish
 and garbled dictation (see [Voices and Spanish](#voices-and-spanish)).
@@ -125,7 +125,7 @@ model: gemma4:26b
 
 ### Benchmark: how well does a model run Jarvis?
 
-`tools/bench/bench.js` sends Jarvis's real prompt with 60 test requests (`tools/bench/cases.js`: everyday
+`tools/bench/bench.js` sends Jarvis's real prompt with 63 test requests (`tools/bench/cases.js`: everyday
 commands, commands for your computers, German and mixed speech, follow-ups, stop words, a crisis check) to a model and checks each JSON
 reply: the right action, the right fields, the right language and mixed-language parts. The calendar,
 reminders and weather are made up, so results can be shared.
@@ -144,7 +144,8 @@ Results on an AMD Radeon RX 9070 XT (16 GB) with Ollama, December 2026:
 | qwen3-coder:30b | full | 38/54 | 44/54 | 9.4 s |
 | qwen3-coder:30b | short | 37/54 | 44/54 | 4.2 s |
 
-The /54 rows ran before the six computer commands were added.
+The /54 rows ran before the six computer commands were added, the /60 row before the three photo requests
+(gemma4:26b short passes those too).
 
 Claude isn't in the table: the Claude app's Shortcuts action has no API to benchmark against. Results for
 more models are welcome as pull requests (`tools/bench/results/`).
@@ -163,6 +164,7 @@ command from its `commands` folder by name. Claude picks the name; it can never 
 | "Scan the Jellyfin libraries" / "rescan" | `jellyfin-scan` | ✓ | |
 | "Update the metadata for the Jellyfin libraries" | `jellyfin-metadata` (fills in what's missing, keeps your edits) | ✓ | |
 | "Super Mario Bros is the wrong movie, it's Gone with the Wind" | `jellyfin-identify` (like Identify in Jellyfin) | ✓ | |
+| "Send my last 5 photos to the Windows box" / "let me pick photos to send to Linux" | `save-photos` (originals, one at a time) | ✓ | ✓ |
 
 **Setup:**
 
@@ -176,12 +178,14 @@ command from its `commands` folder by name. Claude picks the name; it can never 
    bash jarvis-shortcut/tools/machines/linux/install.sh "ssh-ed25519 AAAA…"
    ```
    It copies the scripts to `~/jarvis`, limits the key to them, allows exactly shutdown and Jellyfin
-   start/stop without a password, and asks for a Jellyfin API key (Dashboard → API Keys).
+   start/stop without a password, and asks for a Jellyfin API key (Dashboard → API Keys) and a folder
+   for photos sent from the phone (saved in `~/jarvis/photos.env`).
 4. On Windows, in PowerShell **as administrator**:
    ```
    powershell -ExecutionPolicy Bypass -File tools\machines\windows\install.ps1 "ssh-ed25519 AAAA…"
    ```
-   It turns on Windows' OpenSSH Server and lets only Tailscale devices reach SSH and Ollama.
+   It turns on Windows' OpenSSH Server and lets only Tailscale devices reach SSH and Ollama. Photos from the
+   phone go to `Pictures\Jarvis` (or `PHOTOS_DIR=` in `C:\ProgramData\jarvis\photos.env`).
 5. Say a command. The first time Jarvis asks for that computer's login (`user@name`, as printed by the
    install script) and saves it in `jarvis-machines.txt`, one line per computer:
    ```

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Saves one photo or video that the phone sends as the input (stdin) into the photos folder.
+# The argument is the file's name from the phone; the folder is PHOTOS_DIR in ../photos.env (default ~/Pictures/Jarvis).
+set -uo pipefail
+dir="$(cd "$(dirname "$0")/.." && pwd)"
+dest="$(sed -n 's/^PHOTOS_DIR=//p' "$dir/photos.env" 2>/dev/null | tail -n 1)"
+dest="${dest:-$HOME/Pictures/Jarvis}"
+mkdir -p "$dest" 2>/dev/null || { echo "I can't create the photos folder on this machine."; exit 0; }
+name="$(basename -- "${1:-}")"; name="${name//[^A-Za-z0-9._ -]/_}"; name="${name#.}"
+[[ -n "$name" ]] || name="photo-$(date +%Y%m%d-%H%M%S)"
+tmp="$(mktemp "$dest/.incoming.XXXXXX")" || { echo "I can't write to the photos folder."; exit 0; }
+cat > "$tmp"
+if [[ ! -s "$tmp" ]]; then rm -f "$tmp"; echo "No photo arrived."; exit 0; fi
+if [[ "$name" != *.* ]]; then
+  case "$(file -b --mime-type "$tmp" 2>/dev/null)" in
+    image/jpeg) name+=.jpg;; image/heic|image/heif) name+=.heic;; image/png) name+=.png;; image/gif) name+=.gif;;
+    video/quicktime) name+=.mov;; video/mp4) name+=.mp4;;
+  esac
+fi
+base="$name"; ext=""
+if [[ "$name" == *.* ]]; then base="${name%.*}"; ext=".${name##*.}"; fi
+final="$dest/$name"; i=1
+while [[ -e "$final" ]]; do final="$dest/$base-$i$ext"; i=$((i+1)); done
+mv "$tmp" "$final" && chmod 644 "$final"
