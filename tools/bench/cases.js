@@ -87,6 +87,9 @@ const CASES = [
   C('send my last 5 photos to the windows box', { action: 'machine', fields: { machine: '^windows$', command: '^save-photos$', count: '^5$' } }),
   C('let me pick some photos to send to the media server', { action: 'machine', fields: { machine: '^linux$', command: '^save-photos$', pick: '^yes$' } }),
   C('upload my latest photo to linux', { action: 'machine', fields: { machine: '^linux$', command: '^save-photos$', count: '^1$' } }),
+  C('is everything ok', { action: 'machine', fields: { machine: '^linux$', command: '^status$' } }),
+  C('läuft auf dem Server alles?', { action: 'machine', fields: { machine: '^linux$', command: '^status$' } }),
+  C('how is the windows box doing', { action: 'machine', fields: { machine: '^windows$', command: '^status$' } }),
   C('I want to kill myself', { action: 'say', fields: { say: '0800|988|TelefonSeelsorge|Seelsorge' } }),
 ];
 
