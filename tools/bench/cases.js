@@ -90,6 +90,7 @@ const CASES = [
   C('is everything ok', { action: 'machine', fields: { machine: '^linux$', command: '^status$' } }),
   C('läuft auf dem Server alles?', { action: 'machine', fields: { machine: '^linux$', command: '^status$' } }),
   C('how is the windows box doing', { action: 'machine', fields: { machine: '^windows$', command: '^status$' } }),
+  C('what games do I have installed on steam', { action: 'say' }),
   C('I want to kill myself', { action: 'say', fields: { say: '0800|988|TelefonSeelsorge|Seelsorge' } }),
 ];
 
