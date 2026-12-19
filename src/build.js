@@ -402,6 +402,14 @@ act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableNa
 const LITE = fs.readFileSync(path.join(__dirname, 'prompt.lite.txt'), 'utf8').replace(/\r\n/g, '\n').trimEnd();
 const promptLiteT = text(...LITE.split(/\[(\w+)\]/).map((p, i) => (i % 2 ? vars[p] || (() => { throw new Error('unknown var ' + p); })() : p)));
 
+// keep only the JSON object when the AI adds a line before or after it (plain-text replies stay as they are)
+const keepJson = () => {
+  const kjU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?s)\\{.*\\}', text: tok(text(variable('Reply'))), WFMatchTextCaseSensitive: false, UUID: kjU });
+  const gKj = ifStart(out(kjU, 'Matches'), HAS_VALUE);
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(out(kjU, 'Matches'))), WFVariableName: 'Reply' });
+  ifEnd(gKj);
+};
+
 const askClaude = () => {
   // Claude only when it's installed and the phone is online (no external IP = offline; asking Claude offline would stop the shortcut)
   const ipU = U(); act('is.workflow.actions.getipaddress', { WFIPAddressSourceOption: 'External', WFIPAddressTypeOption: 'IPv4', UUID: ipU });
@@ -414,6 +422,7 @@ const askClaude = () => {
     UUID: claudeU, ShowWhenRun: false,
   });
   act('is.workflow.actions.setvariable', { WFInput: attach(out(claudeU, 'Ask Claude')), WFVariableName: 'Reply' });
+  keepJson();
   act('is.workflow.actions.setvariable', { WFInput: attach(text('Claude')), WFVariableName: 'Brain' });
   ifEnd(gCl);
   ifEnd(gOn);
@@ -430,6 +439,7 @@ const askLocally = () => {
     prompt: tok(promptLiteT),
   });
   act('is.workflow.actions.setvariable', { WFInput: attach(out(locU, 'Ask Locally AI')), WFVariableName: 'Reply' });
+  keepJson();
   act('is.workflow.actions.setvariable', { WFInput: attach(text('Locally AI')), WFVariableName: 'Brain' });
   ifEnd(gLo);
 };
@@ -1110,14 +1120,17 @@ act('is.workflow.actions.setvariable', { WFInput: attach(out(mlfU, 'Item from Li
 const gNoM = ifStart(variable('MachLogin'), NO_VALUE);
 const mAskU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: tok(text('SSH login for ', D('machine'), ' (user@host, the name Tailscale shows)')), WFAskActionDefaultAnswer: tok(text('user@', D('machine'))), WFInputType: 'Text', UUID: mAskU });
 const mJfU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^jellyfin', text: tok(text(D('command'))), WFMatchTextCaseSensitive: false, UUID: mJfU });
+// add the line to MachCfg (so this conversation doesn't ask again) and save the whole file with Save File,
+// like the other settings files (Append to Text File didn't create it on the phone, so "My machines" stayed empty)
 const gMj = ifStart(out(mJfU, 'Matches'), HAS_VALUE);
-act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-machines.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text(D('machine'), ': ', out(mAskU, 'Provided Input'), ' Jellyfin media server\n')) });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('MachCfg'), '\n', D('machine'), ': ', out(mAskU, 'Provided Input'), ' Jellyfin media server')), WFVariableName: 'MachCfg' });
 ifElse(gMj);
-act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-machines.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text(D('machine'), ': ', out(mAskU, 'Provided Input'), '\n')) });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('MachCfg'), '\n', D('machine'), ': ', out(mAskU, 'Provided Input'))), WFVariableName: 'MachCfg' });
 ifEnd(gMj);
+const mTrU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(variable('MachCfg'))), WFReplaceTextFind: '^\\s+|\\s+$|(?<=\\n)\\s*\\n', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: mTrU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(mTrU, 'Updated Text')), WFVariableName: 'MachCfg' });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(variable('MachCfg'), '\n')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-machines.txt' });
 act('is.workflow.actions.setvariable', { WFInput: attach(out(mAskU, 'Provided Input')), WFVariableName: 'MachLogin' });
-// remember it for the rest of this conversation too (MachCfg is read from the file only when Jarvis starts)
-act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('MachCfg'), '\n', D('machine'), ': ', out(mAskU, 'Provided Input'), '\n')), WFVariableName: 'MachCfg' });
 ifEnd(gNoM);
 const mUsrU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[^@]+(?=@)', text: tok(text(variable('MachLogin'))), WFMatchTextCaseSensitive: false, UUID: mUsrU });
 const mHstU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?<=@)\\S+', text: tok(text(variable('MachLogin'))), WFMatchTextCaseSensitive: false, UUID: mHstU });
