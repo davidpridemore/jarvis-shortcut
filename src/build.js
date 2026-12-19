@@ -50,20 +50,27 @@ const eachEnd = g => { const u = U(); act('is.workflow.actions.repeat.each', { U
 const speak = (t, lang, voice, rate) => act('is.workflow.actions.speaktext', Object.assign({ WFText: tok(t), WFSpeakTextLanguage: lang }, voice ? { WFSpeakTextVoice: voice } : {}, rate ? { WFSpeakTextRate: rate } : {}));
 // the Spanish voice reads fast; slow it down a bit (0.5 is normal speed)
 const ES_RATE = 0.42;
-// voices: en (Simone), de, es. speakLang picks by the text's language; speakAs lets the saved Voice setting (jarvis-voice.txt) override it
-const speakLang = (t, langT) => {
-  const a = ifStart(langT, IS, 'de'); speak(t, 'de-DE'); ifElse(a);
-  const b = ifStart(langT, IS, 'es'); speak(t, 'es-ES', null, ES_RATE); ifElse(b);
-  speak(t, 'en-US', 'com.apple.siri.natural.simone');
-  ifEnd(b); ifEnd(a);
+// The languages Jarvis can listen and speak in: [code, name, locale for Apple dictation and the reading voice].
+// Setup asks which of them you speak (saved in jarvis-languages.txt); the AI is told to use only those.
+// To add a language: add a line here (Whisper on Groq understands about 100 languages; Apple dictation and voices cover these and more).
+const LANGS = [
+  ['en', 'English', 'en-US'], ['de', 'German', 'de-DE'], ['es', 'Spanish', 'es-ES'], ['fr', 'French', 'fr-FR'],
+  ['it', 'Italian', 'it-IT'], ['pt', 'Portuguese', 'pt-BR'], ['nl', 'Dutch', 'nl-NL'], ['pl', 'Polish', 'pl-PL'],
+  ['tr', 'Turkish', 'tr-TR'], ['ja', 'Japanese', 'ja-JP'],
+];
+const LANG_CODES = LANGS.map(l => l[0]);
+// If valueT is one of the language codes, run each(code, locale); otherwise fallback() (English)
+const langSwitch = (valueT, each, fallback) => {
+  const gs = [];
+  for (const [c, , loc] of LANGS.slice(1)) { const g = ifStart(valueT, IS, c); each(c, loc); ifElse(g); gs.push(g); }
+  fallback();
+  gs.reverse().forEach(ifEnd);
 };
-const speakAs = (t, langT) => {
-  const a = ifStart(text(variable('Voice')), IS, 'de'); speak(t, 'de-DE'); ifElse(a);
-  const b = ifStart(text(variable('Voice')), IS, 'es'); speak(t, 'es-ES', null, ES_RATE); ifElse(b);
-  const c = ifStart(text(variable('Voice')), IS, 'en'); speak(t, 'en-US', 'com.apple.siri.natural.simone'); ifElse(c);
-  speakLang(t, langT);
-  ifEnd(c); ifEnd(b); ifEnd(a);
-};
+const speakIn = (t, code, loc) => code === 'es' ? speak(t, loc, null, ES_RATE) : code === 'en' ? speak(t, 'en-US', 'com.apple.siri.natural.simone') : speak(t, loc);
+// voices: en (Simone), then the system voice for each other language. speakLang picks by the text's language;
+// speakAs reads in SpeakLang: the saved Voice setting (jarvis-voice.txt) if it names a language, else the reply's lang
+const speakLang = (t, langT) => langSwitch(langT, (c, loc) => speakIn(t, c, loc), () => speakIn(t, 'en'));
+const speakAs = t => speakLang(t, text(variable('SpeakLang')));
 // Text can't be turned into a Location reliably, so build one with the Street Address action
 const addressFromReply = () => {
   const u = U(); act('is.workflow.actions.address', {
@@ -218,7 +225,7 @@ const hfU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath:
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(hfU, 'File'))), WFVariableName: 'History' });
 
 // which optional apps are installed: asked once, saved in the Shortcuts folder as jarvis-apps.txt
-const APP_CHOICES = ['Claude', 'Locally AI', 'Google Maps', 'Spotify', 'WhatsApp', 'Signal', 'Proton VPN', 'Groq (English + German voice)'];
+const APP_CHOICES = ['Claude', 'Locally AI', 'Google Maps', 'Spotify', 'WhatsApp', 'Signal', 'Proton VPN', 'Groq (mixed-language listening)'];
 function setupApps() {
   const lU = U(); act('is.workflow.actions.list', { WFItems: APP_CHOICES, UUID: lU });
   const chU = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(out(lU, 'List')), WFChooseFromListActionPrompt: 'Jarvis setup: which of these apps do you have?', WFChooseFromListActionSelectMultiple: true, UUID: chU });
@@ -241,9 +248,51 @@ ifElse(g);
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(cfgU, 'File'))), WFVariableName: 'Apps' });
 ifEnd(g);
 
-// last listening language ("de" or "en"), saved in the Shortcuts folder
+// your languages, picked in setup and saved in jarvis-languages.txt as two lines:
+//   main: es
+//   English (en), Spanish (es)
+function setupLanguages() {
+  const lU = U(); act('is.workflow.actions.list', { WFItems: LANGS.map(([c, n]) => `${n} (${c})`), UUID: lU });
+  const chU = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(out(lU, 'List')), WFChooseFromListActionPrompt: 'Jarvis setup: which languages do you speak with Jarvis?', WFChooseFromListActionSelectMultiple: true, UUID: chU });
+  const cbU = U(); act('is.workflow.actions.text.combine', { text: attach(out(chU, 'Chosen Item')), WFTextSeparator: 'Custom', WFTextCustomSeparator: ', ', UUID: cbU });
+  const mnU = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(out(chU, 'Chosen Item')), WFChooseFromListActionPrompt: 'Which one should Jarvis start in?', UUID: mnU });
+  const mcU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(mnU, 'Chosen Item')), WFReplaceTextFind: '^.*\\((\\w+)\\)\\s*$', WFReplaceTextReplace: '$1', WFReplaceTextRegularExpression: true, UUID: mcU });
+  const cfgT = text('main: ', out(mcU, 'Updated Text'), '\n', out(cbU, 'Combined Text'));
+  act('is.workflow.actions.documentpicker.save', { WFInput: attach(cfgT), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-languages.txt' });
+  act('is.workflow.actions.setvariable', { WFInput: attach(cfgT), WFVariableName: 'LangCfg' });
+}
+// read LangCfg into MainLang ("es"), Languages ("English (en), Spanish (es)") and GroqHint ("Mixed English and Spanish speech.")
+function loadLanguages() {
+  const mU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?<=main: )\\w+', text: tok(text(variable('LangCfg'))), WFMatchTextCaseSensitive: false, UUID: mU });
+  const fU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(mU, 'Matches')), WFItemSpecifier: 'First Item', UUID: fU });
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(out(fU, 'Item from List'))), WFVariableName: 'MainLang' });
+  const lsU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(variable('LangCfg'))), WFReplaceTextFind: '(?s)^\\s*main:[^\\n]*\\n\\s*|\\s+$', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: lsU });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(lsU, 'Updated Text')), WFVariableName: 'Languages' });
+  // Whisper's hint names your languages. Never Spanish next to German: it made Whisper write German as Spanish ("¿Quién ha…" for "Wer hat…")
+  const nmU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(variable('Languages'))), WFReplaceTextFind: ' \\(\\w+\\)', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: nmU });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(nmU, 'Updated Text')), WFVariableName: 'HintLangs' });
+  const gDe = ifStart(text(variable('Languages')), CONTAINS, '(de)');
+  const nsU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(variable('HintLangs'))), WFReplaceTextFind: ', Spanish\\b|\\bSpanish, ', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: nsU });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(nsU, 'Updated Text')), WFVariableName: 'HintLangs' });
+  ifEnd(gDe);
+  const andU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(variable('HintLangs'))), WFReplaceTextFind: ', (?=[^,]*$)', WFReplaceTextReplace: ' and ', WFReplaceTextRegularExpression: true, UUID: andU });
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('Mixed ', out(andU, 'Updated Text'), ' speech.')), WFVariableName: 'GroqHint' });
+}
+const lcU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-languages.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: lcU });
+g = ifStart(out(lcU, 'File'), NO_VALUE);
+setupLanguages();
+ifElse(g);
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(lcU, 'File'))), WFVariableName: 'LangCfg' });
+ifEnd(g);
+loadLanguages();
+
+// last listening language (a language code, or "mix" for mixed speech via Groq), saved in the Shortcuts folder; starts in your main language
 const lgU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-lang.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: lgU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(lgU, 'File'))), WFVariableName: 'Listen' });
+const lsChk = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\w', text: tok(text(variable('Listen'))), WFMatchTextCaseSensitive: false, UUID: lsChk });
+g = ifStart(out(lsChk, 'Matches'), NO_VALUE);
+act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('MainLang'))), WFVariableName: 'Listen' });
+ifEnd(g);
 
 // main assistant: "claude" (default) or "locally", saved in jarvis-ai.txt
 const aiU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-ai.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: aiU });
@@ -384,22 +433,15 @@ if (TEST) {
   const pickU = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(variable('Tests')), WFChooseFromListActionPrompt: 'Pick a test (Cancel to stop)', UUID: pickU });
   DICTATED = out(pickU, 'Chosen Item');
 } else {
-  // Apple dictation understands one language at a time: listen in German after a German reply (remembered between runs)
-  const dictate = () => {
-    const gDe = ifStart(text(variable('Listen')), IS, 'de');
-    const dtDe = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'de-DE', WFDictateTextStopListening: 'After Pause', UUID: dtDe });
-    act('is.workflow.actions.setvariable', { WFInput: attach(out(dtDe, 'Dictated Text')), WFVariableName: 'Heard' });
-    ifElse(gDe);
-    const gEs = ifStart(text(variable('Listen')), IS, 'es');
-    const dtEs = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'es-ES', WFDictateTextStopListening: 'After Pause', UUID: dtEs });
-    act('is.workflow.actions.setvariable', { WFInput: attach(out(dtEs, 'Dictated Text')), WFVariableName: 'Heard' });
-    ifElse(gEs);
-    const dtU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: dtU });
-    act('is.workflow.actions.setvariable', { WFInput: attach(out(dtU, 'Dictated Text')), WFVariableName: 'Heard' });
-    ifEnd(gEs);
-    ifEnd(gDe);
-  };
-  // Denglish mode ("mix", switched on by saying "Denglish"): Groq (Whisper large-v3) understands English, German and both mixed.
+  // Apple dictation understands one language at a time: listen in the language of the last reply (remembered between runs)
+  const dictate = () => langSwitch(text(variable('Listen')), (c, loc) => {
+    const dU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: loc, WFDictateTextStopListening: 'After Pause', UUID: dU });
+    act('is.workflow.actions.setvariable', { WFInput: attach(out(dU, 'Dictated Text')), WFVariableName: 'Heard' });
+  }, () => {
+    const dU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: dU });
+    act('is.workflow.actions.setvariable', { WFInput: attach(out(dU, 'Dictated Text')), WFVariableName: 'Heard' });
+  });
+  // mixed mode ("mix", switched on by saying "Denglish", "Spanglish", "mixed"...): Groq (Whisper large-v3) understands your languages, also mixed.
   // Record 15 seconds, upload, read back the text. Otherwise Apple dictation, which stops when I stop talking.
   const fileItem = (k, v) => ({ WFItemType: 5, WFKey: tok(k), WFValue: { Value: attach(v), WFSerializationType: 'WFTokenAttachmentParameterState' } });
   const textItem = (k, v) => ({ WFItemType: 0, WFKey: tok(k), WFValue: tok(v) });
@@ -411,10 +453,9 @@ if (TEST) {
     WFFormValues: { Value: { WFDictionaryFieldValueItems: [
       fileItem('file', out(recU, 'Recorded Audio')),
       textItem('model', 'whisper-large-v3'),
-      // no Spanish in the hint: it made Whisper write German as Spanish ("¿Quién ha…" for "Wer hat…")
-      // the hint must never read like a request: on silence Whisper sometimes repeats it word for word
-      // (the old hint "Ich brauche directions nach Edeka" started navigation by itself)
-      textItem('prompt', 'Mixed English and German speech.'),
+      // the hint names your languages (see loadLanguages). It must never read like a request: on silence Whisper
+      // sometimes repeats it word for word (the old hint "Ich brauche directions nach Edeka" started navigation by itself)
+      textItem('prompt', variable('GroqHint')),
       // verbose_json adds no_speech_prob per segment, so silence can be told apart from Whisper's made-up sentences
       textItem('response_format', 'verbose_json'),
       textItem('temperature', '0'),
@@ -433,7 +474,7 @@ if (TEST) {
   ifEnd(gNoSp);
   ifEnd(gSeg);
   // Whisper repeating its hint (current or old) also means silence
-  const echoU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*(mixed english and german|mixed english, german|[ie]ch brauche directions nach edeka)', text: tok(text(out(gtU, 'Dictionary Value'))), WFMatchTextCaseSensitive: false, UUID: echoU });
+  const echoU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*(mixed [\\p{L} ,]+ speech|mixed english, german|[ie]ch brauche directions nach edeka)', text: tok(text(out(gtU, 'Dictionary Value'))), WFMatchTextCaseSensitive: false, UUID: echoU });
   const gEcho = ifStart(out(echoU, 'Matches'), HAS_VALUE);
   act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'Silent' });
   ifEnd(gEcho);
@@ -446,12 +487,14 @@ if (TEST) {
   speak("Groq didn't understand that, using normal dictation.", 'en-US', 'com.apple.siri.natural.simone');
   act('is.workflow.actions.showresult', { Text: tok(text('Groq replied: ', out(gqU, 'Contents of URL'))) });
   act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-log.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | Groq failed: ', out(gqU, 'Contents of URL'), '\n')) });
-  dictate();
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'DoDictate' });
   ifEnd(gOk);
   ifEnd(gSil);
   };
   // "let me talk for 5 minutes": the next recording runs for RecSecs seconds (tap stop to finish early), then RecSecs is cleared
   const rsU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^\\d+$', text: tok(text(variable('RecSecs'))), WFMatchTextCaseSensitive: false, UUID: rsU });
+  // dictation runs in one place below (it has a branch per language): DoDictate asks for it
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'DoDictate' });
   const gLong = ifStart(out(rsU, 'Matches'), HAS_VALUE);
   groqListen(variable('RecSecs'));
   act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'RecSecs' });
@@ -459,9 +502,12 @@ if (TEST) {
   const gGq = ifStart(text(variable('Listen')), IS, 'mix');
   groqListen('15');
   ifElse(gGq);
-  dictate();
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'DoDictate' });
   ifEnd(gGq);
   ifEnd(gLong);
+  const gDd = ifStart(text(variable('DoDictate')), IS, 'yes');
+  dictate();
+  ifEnd(gDd);
   const ddU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(variable('Heard')), WFReplaceTextFind: '(?s)^\\s*(.{4,}?)[\\s.,!?]*\\1[\\s.,!?]*$', WFReplaceTextReplace: '$1', WFReplaceTextRegularExpression: true, UUID: ddU });
   act('is.workflow.actions.setvariable', { WFInput: attach(out(ddU, 'Updated Text')), WFVariableName: 'Heard' });
   DICTATED = variable('Heard');
@@ -474,7 +520,7 @@ if (TEST) {
   g = ifStart(out(qsU, 'Matches'), HAS_VALUE); speak('Bye.', 'en-US', 'com.apple.siri.natural.simone'); act('is.workflow.actions.exit', {}); ifEnd(g);
 }
 
-const vars = { Apps: variable('Apps'), Machines: variable('Machines'), Today: TODAY, Days: DAYS, Events: EVENTS, Reminders: REMINDERS, Lists: LISTS, WeatherNow: WEATHER_NOW, Forecast: FORECAST, History: variable('History'), Dictated: DICTATED };
+const vars = { Languages: variable('Languages'), MainLang: variable('MainLang'), Apps: variable('Apps'), Machines: variable('Machines'), Today: TODAY, Days: DAYS, Events: EVENTS, Reminders: REMINDERS, Lists: LISTS, WeatherNow: WEATHER_NOW, Forecast: FORECAST, History: variable('History'), Dictated: DICTATED };
 // fill the [Name] placeholders (plain text replace, so $ and \\ in the values stay as they are).
 // Dictated and History come last, so words you said can't be mistaken for a placeholder.
 const fillPrompt = tplVar => {
@@ -617,24 +663,35 @@ ifEnd(gEmpty);
 ifEnd(g);
 
 // setup: re-pick installed apps
-g = ifStart(ACTION, IS, 'setup'); setupApps(); speak('Saved.', 'en-US', 'com.apple.siri.natural.simone'); ifEnd(g);
+g = ifStart(ACTION, IS, 'setup');
+setupApps(); setupLanguages(); loadLanguages();
+// start listening in the (new) main language
+act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('MainLang'))), WFVariableName: 'Listen' });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(variable('MainLang'))), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
+speak('Saved.', 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(g);
 
 // speak reply first, in the right voice. A fixed Voice setting reads all of say;
 // otherwise "parts" (mixed languages, e.g. English explanation + German example) are read piece by piece in their own voices
-const vfU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^(de|es|en)$', text: tok(text(variable('Voice'))), WFMatchTextCaseSensitive: false, UUID: vfU });
+const vfU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^(' + LANG_CODES.join('|') + ')$', text: tok(text(variable('Voice'))), WFMatchTextCaseSensitive: false, UUID: vfU });
+act('is.workflow.actions.setvariable', { WFInput: attach(LANG), WFVariableName: 'SpeakLang' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'UseParts' });
 g = ifStart(out(vfU, 'Matches'), HAS_VALUE);
-speakAs(SAY, LANG);
+act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('Voice'))), WFVariableName: 'SpeakLang' });
 ifElse(g);
-const gPt = ifStart(D('parts'), HAS_VALUE);
+const gHp = ifStart(D('parts'), HAS_VALUE);
+act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'UseParts' });
+ifEnd(gHp);
+ifEnd(g);
+const gPt = ifStart(text(variable('UseParts')), IS, 'yes');
 const pg = eachStart(D('parts'));
 const ptU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(variable('Repeat Item 2')), WFDictionaryKey: 'text', WFGetDictionaryValueType: 'Value', UUID: ptU });
 const plU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(variable('Repeat Item 2')), WFDictionaryKey: 'lang', WFGetDictionaryValueType: 'Value', UUID: plU });
 speakLang(text(out(ptU, 'Dictionary Value')), text(out(plU, 'Dictionary Value')));
 eachEnd(pg);
 ifElse(gPt);
-speakLang(SAY, LANG);
+speakAs(SAY);
 ifEnd(gPt);
-ifEnd(g);
 // debug mode ("debug on"): name the AI that answered
 if (!TEST) {
   const gDbg = ifStart(text(variable('Debug')), IS, 'on');
@@ -717,7 +774,7 @@ ifEnd(gRm);
 eachEnd(rrg);
 const rmChk = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(text(variable('Removed'))), WFMatchTextCaseSensitive: false, UUID: rmChk });
 const gRmN = ifStart(out(rmChk, 'Matches'), NO_VALUE);
-speakAs(text("I couldn't find a reminder called ", D('titles'), '.'), LANG);
+speakAs(text("I couldn't find a reminder called ", D('titles'), '.'));
 ifEnd(gRmN);
 ifEnd(g);
 
@@ -1098,7 +1155,7 @@ ifEnd(gRlc);
 eachEnd(rlg);
 const rjU = U(); act('is.workflow.actions.text.combine', { text: attach(out(rsplU, 'Split Text')), WFTextSeparator: 'Custom', WFTextCustomSeparator: ', ', UUID: rjU });
 const rdDone = text('Added to ', D('list'), ': ', out(rjU, 'Combined Text'), '.');
-speakAs(rdDone, LANG);
+speakAs(rdDone);
 act('is.workflow.actions.appendvariable', { WFInput: attach(text('\n(Photo read: ', rdDone, ')')), WFVariableName: 'History', UUID: U() });
 ifElse(gRdL);
 const rcU = U();
@@ -1107,7 +1164,7 @@ act('com.anthropic.claude.ClaudeAppIntentsExtension', {
   AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeAppIntentsExtension' },
   UUID: rcU, ShowWhenRun: false,
 });
-speakAs(out(rcU, 'Ask Claude'), LANG);
+speakAs(out(rcU, 'Ask Claude'));
 act('is.workflow.actions.appendvariable', { WFInput: attach(text('\n(Text read: ', out(ocrU, 'Text from Image'), ')\n(Answer: ', out(rcU, 'Ask Claude'), ')')), WFVariableName: 'History', UUID: U() });
 ifEnd(gRdL);
 ifEnd(g);
@@ -1125,7 +1182,7 @@ act('com.anthropic.claude.ClaudeAppIntentsExtension', {
   AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeAppIntentsExtension' },
   UUID: icU, ShowWhenRun: false,
 });
-speakAs(out(icU, 'Ask Claude'), LANG);
+speakAs(out(icU, 'Ask Claude'));
 act('is.workflow.actions.appendvariable', { WFInput: attach(text('\n(Messages answer: ', out(icU, 'Ask Claude'), ')')), WFVariableName: 'History', UUID: U() });
 act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-inbox.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('--- read ---\n')) });
 ifElse(gIb);
@@ -1164,14 +1221,14 @@ speak("I don't have a parking spot saved.", 'en-US', 'com.apple.siri.natural.sim
 ifEnd(gCar);
 ifEnd(g);
 
-// listen: switch how Jarvis listens: "en" or "de" (Apple dictation) or "mix" (Denglish via Groq)
+// listen: switch how Jarvis listens: a language code (Apple dictation) or "mix" (mixed speech via Groq)
 g = ifStart(ACTION, IS, 'listen');
 const gLm = ifStart(text(D('mode')), IS, 'mix');
 const gLg = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
 act('is.workflow.actions.setvariable', { WFInput: attach(text('mix')), WFVariableName: 'Listen' });
 act('is.workflow.actions.documentpicker.save', { WFInput: attach(text('mix')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
 ifElse(gLg);
-speak('Denglish needs Groq. Say setup and tick Groq.', 'en-US', 'com.apple.siri.natural.simone');
+speak('Mixed-language listening needs Groq. Say setup and tick Groq.', 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(gLg);
 ifElse(gLm);
 const lmT = text(D('mode'));
@@ -1296,7 +1353,7 @@ speak('Long recordings need Groq. Say setup and tick Groq.', 'en-US', 'com.apple
 ifEnd(gTg);
 ifEnd(g);
 
-// voice: who reads replies: "auto" (each language its own voice), or one voice for everything ("de", "es", "en")
+// voice: who reads replies: "auto" (each language its own voice), or one voice for everything (a language code)
 g = ifStart(ACTION, IS, 'voice');
 const vcT = text(D('name'));
 act('is.workflow.actions.setvariable', { WFInput: attach(vcT), WFVariableName: 'Voice' });
