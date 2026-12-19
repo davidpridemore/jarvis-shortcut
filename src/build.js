@@ -1103,7 +1103,8 @@ ifEnd(g);
 // machine: run a command on one of my computers over SSH (tools/machines). The key there may only run run.sh / run.ps1,
 // which runs a script from its commands folder by name; the argument goes as base64 so it is never parsed as code
 g = ifStart(ACTION, IS, 'machine');
-const mLgU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: tok(text('(?im)(?<=^', D('machine'), ':[ \\t]{0,9})\\S+')), text: tok(text(variable('MachCfg'))), WFMatchTextCaseSensitive: false, UUID: mLgU });
+// the login after "name:", or else a login whose host is that name (the AI may say "media-box" for the line "linux: you@media-box")
+const mLgU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: tok(text('(?im)(?<=^', D('machine'), ':[ \\t]{0,9})\\S+|(?<=^[^:\\n]{1,40}:[ \\t]{0,9})[^@\\s]+@', D('machine'), '(?=\\s|$)')), text: tok(text(variable('MachCfg'))), WFMatchTextCaseSensitive: false, UUID: mLgU });
 const mlfU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(mLgU, 'Matches')), WFItemSpecifier: 'First Item', UUID: mlfU });
 act('is.workflow.actions.setvariable', { WFInput: attach(out(mlfU, 'Item from List')), WFVariableName: 'MachLogin' });
 const gNoM = ifStart(variable('MachLogin'), NO_VALUE);
@@ -1115,6 +1116,8 @@ ifElse(gMj);
 act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-machines.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text(D('machine'), ': ', out(mAskU, 'Provided Input'), '\n')) });
 ifEnd(gMj);
 act('is.workflow.actions.setvariable', { WFInput: attach(out(mAskU, 'Provided Input')), WFVariableName: 'MachLogin' });
+// remember it for the rest of this conversation too (MachCfg is read from the file only when Jarvis starts)
+act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('MachCfg'), '\n', D('machine'), ': ', out(mAskU, 'Provided Input'), '\n')), WFVariableName: 'MachCfg' });
 ifEnd(gNoM);
 const mUsrU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[^@]+(?=@)', text: tok(text(variable('MachLogin'))), WFMatchTextCaseSensitive: false, UUID: mUsrU });
 const mHstU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?<=@)\\S+', text: tok(text(variable('MachLogin'))), WFMatchTextCaseSensitive: false, UUID: mHstU });
