@@ -8,14 +8,13 @@ const TEST = process.argv.includes('--test');   // builds "Jarvis Test": pick ca
 const SHORTCUT_NAME = TEST ? 'Jarvis Test' : 'Jarvis';
 const crypto = require('crypto');
 const { PROMPT_VARS, checkPromptVars, promptFileName } = require('./prompt-vars');
-// Where Jarvis gets its prompt and the update check (tools/server): the address goes in src/sync.local.txt
-// (gitignored), e.g. http://100.x.y.z:8765/jarvis.json. Without that file, Jarvis uses its built-in prompt only.
-const syncFile = path.join(__dirname, 'sync.local.txt');
-const SYNC_URL = fs.existsSync(syncFile) ? fs.readFileSync(syncFile, 'utf8').trim() : '';
-if (SYNC_URL && !/^https?:\/\/\S+$/.test(SYNC_URL)) throw new Error('src/sync.local.txt should hold one http(s) address');
+// Where Jarvis gets its prompt and hears about new builds: src/sync.local.txt (see src/sync-config.js).
+// Without that file, Jarvis uses its built-in prompt only.
+const SYNC = require('./sync-config').readSyncConfig(__dirname);
+const SYNC_URL = SYNC ? SYNC.url : '';
 // This build's id: a hash of the code (not the prompts), so rebuilding with only a new prompt doesn't ask the phone to reinstall.
-const BUILD = crypto.createHash('sha256').update(['build.js', 'prompt-vars.js'].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\r\n/g, '\n')).join('\n')).digest('hex').slice(0, 10);
-console.log('build: ' + BUILD + (SYNC_URL ? ', prompt and updates from ' + SYNC_URL : ', no sync server (src/sync.local.txt)'));
+const BUILD = crypto.createHash('sha256').update(['build.js', 'prompt-vars.js', 'sync-config.js'].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\r\n/g, '\n')).join('\n')).digest('hex').slice(0, 10);
+console.log('build: ' + BUILD + (SYNC ? ', prompt and updates from ' + SYNC.url + (SYNC.token ? ' (with token)' : '') : ', no sync server (src/sync.local.txt)'));
 const U = () => crypto.randomUUID().toUpperCase();
 const OBJ = '￼';
 
@@ -382,11 +381,24 @@ if (!TEST && SYNC_URL) {
   saveState('skipped');
   act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-log.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | prompt: the last download from ', SYNC_URL, " didn't finish, using the saved copy\n")) });
   ifElse(gPend);
+  if (SYNC.token) {
+    // a read-only GitHub token for the private repo with jarvis.json, asked once and kept only on this phone
+    const tkU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-sync-token.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: tkU });
+    const gTk = ifStart(out(tkU, 'File'), HAS_VALUE);
+    act('is.workflow.actions.setvariable', { WFInput: attach(text(out(tkU, 'File'))), WFVariableName: 'SyncToken' });
+    ifElse(gTk);
+    const tkAU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'Paste the read-only GitHub token Jarvis uses to load its instructions', WFInputType: 'Text', UUID: tkAU });
+    act('is.workflow.actions.documentpicker.save', { WFInput: attach(out(tkAU, 'Provided Input')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-sync-token.txt' });
+    act('is.workflow.actions.setvariable', { WFInput: attach(text(out(tkAU, 'Provided Input'))), WFVariableName: 'SyncToken' });
+    ifEnd(gTk);
+  }
   // offline (no external IP): don't try, the saved copy is used
   const sipU = U(); act('is.workflow.actions.getipaddress', { WFIPAddressSourceOption: 'External', WFIPAddressTypeOption: 'IPv4', UUID: sipU });
   const gSOn = ifStart(out(sipU, 'Current IP Address'), HAS_VALUE);
   saveState('pending');
-  const syU = U(); act('is.workflow.actions.downloadurl', { WFURL: SYNC_URL, WFHTTPMethod: 'GET', ShowWhenRun: false, UUID: syU });
+  const syncHeaders = [['Accept', tok('application/vnd.github.raw+json')], ['Cache-Control', tok('no-cache')]];
+  if (SYNC.token) syncHeaders.push(['Authorization', tok(text('Bearer ', variable('SyncToken')))]);
+  const syU = U(); act('is.workflow.actions.downloadurl', { WFURL: SYNC_URL, WFHTTPMethod: 'GET', WFHTTPHeaders: dictField(syncHeaders), ShowWhenRun: false, UUID: syU });
   saveState('ok');
   const sydU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(out(syU, 'Contents of URL')), UUID: sydU });
   const SY = k => out(sydU, 'Dictionary', key(k));
@@ -416,6 +428,9 @@ if (!TEST && SYNC_URL) {
   ifEnd(gAsk);
   ifEnd(gSame);
   ifEnd(gNew);
+  ifElse(gSyOk);
+  // an answer without a prompt (wrong token, missing file): keep the saved copy and note why in the log
+  act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-log.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | prompt: no prompt from ', SYNC_URL, ', using the saved copy. The answer was: ', out(syU, 'Contents of URL'), '\n')) });
   ifEnd(gSyOk);
   ifEnd(gSOn);
   ifEnd(gPend);
@@ -1438,5 +1453,5 @@ const outFile = process.argv.slice(2).find(a => !a.startsWith('--')) || path.joi
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, xml);
 // tools/publish.js tells the phone about this build
-if (!TEST) fs.writeFileSync(outFile.replace(/\.plist$/, '') + '.build.txt', BUILD + '\n' + SYNC_URL + '\n');
+if (!TEST) fs.writeFileSync(outFile.replace(/\.plist$/, '') + '.build.txt', BUILD + '\n' + (SYNC ? SYNC.key : '') + '\n');
 console.log(`actions: ${A.length}, bytes: ${xml.length}`);
