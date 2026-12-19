@@ -41,7 +41,14 @@ if [[ ! -f "$dest/jellyfin.env" ]]; then
   echo "Jellyfin settings saved in $dest/jellyfin.env (runs as: $runs_as)"
 fi
 
-# 4. allow exactly these commands without a password
+# 4. where "send my photos to ..." saves them
+if [[ ! -f "$dest/photos.env" ]]; then
+  read -rp "Folder for photos sent from the phone [$HOME/Pictures/Jarvis]: " pdir
+  printf 'PHOTOS_DIR=%s\n' "${pdir:-$HOME/Pictures/Jarvis}" > "$dest/photos.env"
+  echo "Photos from the phone go to ${pdir:-$HOME/Pictures/Jarvis} (change it in $dest/photos.env)"
+fi
+
+# 5. allow exactly these commands without a password
 rules="$USER ALL=(root) NOPASSWD: /usr/sbin/shutdown -h +1, /usr/sbin/shutdown -c, /usr/bin/systemctl stop jellyfin, /usr/bin/systemctl start jellyfin"
 tmp="$(mktemp)"; echo "$rules" > "$tmp"
 if sudo visudo -cf "$tmp" >/dev/null; then
