@@ -1421,7 +1421,7 @@ const fzRU = U(); act('is.workflow.actions.downloadurl', {
   ShowWhenRun: false, UUID: fzRU });
 const fzResT = text(out(fzRU, 'Contents of URL'));
 const gOk = ifStart(fzResT, CONTAINS, 'WakeOnLANByMACAddressResponse');
-const fzOkT = text('Waking ', D('value'), '. Give it a minute.');
+const fzOkT = text('Waking ', D('value'), '.');
 speak(fzOkT, 'en-US', 'com.apple.siri.natural.simone');
 act('is.workflow.actions.setvariable', { WFInput: attach(fzOkT), WFVariableName: 'Said' });
 ifElse(gOk);
