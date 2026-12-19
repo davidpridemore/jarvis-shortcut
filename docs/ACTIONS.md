@@ -50,7 +50,7 @@ Status:
 | `removereminder` | titles, mode (remove, complete) | Deletes or checks off open reminders with those exact titles | Example |
 | `assistant` | name (claude, pc, groq, locally) | Main AI, saved in jarvis-ai.txt; the others are tried in order if its reply is unusable. "pc" asks for the server address and model once (jarvis-pc.txt) | Example |
 | `debug` | state (on, off) | Say which AI answered after each reply (jarvis-debug.txt) | Example |
-| `machine` | machine, command, find, title, year, count, pick | Runs a command on one of my computers over SSH (tools/machines); logins in jarvis-machines.txt, asked once per computer | Untested |
+| `machine` | machine, command, value, find, title, year, count, pick | Runs a command on one of my computers over SSH (tools/machines); logins in jarvis-machines.txt, asked once per computer | Untested |
 | `forget` | — | Clears the conversation memory (jarvis-history.txt) | Example |
 | `music` | query | Spotify "Create a Playlist" from the request, plays immediately; Apple Music search if no Spotify | Example |
 | `directions` | place, mode | Google Maps directions | Works |

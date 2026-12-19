@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Locks your desktop sessions on this machine (logind lets you lock your own sessions without sudo).
+n=0
+while read -r id _; do
+  [[ "$id" =~ ^[0-9a-z]+$ ]] || continue
+  type="$(loginctl show-session "$id" -p Type --value 2>/dev/null)"
+  [[ "$type" == x11 || "$type" == wayland ]] || continue
+  loginctl lock-session "$id" 2>/dev/null && n=$((n + 1))
+done < <(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$USER" '$3 == u')
+if (( n > 0 )); then echo "Locked."; else echo "There's no desktop to lock on $(hostname)."; fi

@@ -50,11 +50,11 @@ if [[ ! -f "$dest/photos.env" ]]; then
 fi
 
 # 5. allow exactly these commands without a password
-rules="$USER ALL=(root) NOPASSWD: /usr/sbin/shutdown -h +1, /usr/sbin/shutdown -c, /usr/bin/systemctl stop jellyfin, /usr/bin/systemctl start jellyfin"
+rules="$USER ALL=(root) NOPASSWD: /usr/sbin/shutdown -h +1, /usr/sbin/shutdown -r +1, /usr/sbin/shutdown -c, /usr/bin/systemctl stop jellyfin, /usr/bin/systemctl start jellyfin"
 tmp="$(mktemp)"; echo "$rules" > "$tmp"
 if sudo visudo -cf "$tmp" >/dev/null; then
   sudo install -m 440 -o root -g root "$tmp" "/etc/sudoers.d/jarvis-$USER"
-  echo "Allowed: shutdown, cancel shutdown, start/stop Jellyfin"
+  echo "Allowed: shutdown, restart, cancel either, start/stop Jellyfin"
 else
   echo "Couldn't add the sudo rule; shutdown and Jellyfin start/stop won't work."
 fi
@@ -72,6 +72,11 @@ log="$HOME/.local/state/jarvis-update.log"
   echo "@reboot sleep 300; $dest/update.sh > $log 2>&1"
 } | crontab -
 echo "Updates itself every night at 4:17 and after a restart (log: $log)"
+
+# 5b. Wake-on-LAN: which computers "wake" may turn on (name=network address of their wired adapter)
+if [[ ! -f "$dest/wake.env" ]]; then
+  printf '# computers Jarvis can wake from here, one per line, e.g.\n# windows-main=aa:bb:cc:dd:ee:ff\n' > "$dest/wake.env"
+fi
 
 echo
 echo "Done. Test it: SSH_ORIGINAL_COMMAND=list $dest/run.sh"

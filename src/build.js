@@ -1251,15 +1251,25 @@ eachEnd(sphG);
 const spCntU = U(); act('is.workflow.actions.count', { WFCountType: 'Items', Input: attach(variable('Pics')), UUID: spCntU });
 speak(text('Sent ', out(spCntU, 'Count'), ' photos to ', D('machine'), '.'), 'en-US', 'com.apple.siri.natural.simone');
 ifElse(gSph);
-const mB64U = U(); act('is.workflow.actions.base64encode', { WFInput: attach(text(D('find'), '\n', D('title'), '\n', D('year'))), WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None', UUID: mB64U });
+// argument lines: find, title, year (jellyfin-identify), then value (volume level, media key, the computer to wake)
+const mB64U = U(); act('is.workflow.actions.base64encode', { WFInput: attach(text(D('find'), '\n', D('title'), '\n', D('year'), '\n', D('value'))), WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None', UUID: mB64U });
 const msshU = U(); act('is.workflow.actions.runsshscript', {
   WFSSHScript: tok(text(D('command'), ' ', out(mB64U, 'Base64 Encoded'))),
   WFSSHHost: tok(text(out(mHstU, 'Matches'))), WFSSHPort: '22', WFSSHUser: tok(text(out(mUsrU, 'Matches'))),
   WFSSHAuthenticationType: 'SSH Key', UUID: msshU });
+// screenshot: the computer answers with a base64 JPEG (it starts with /9j/); show it instead of reading it out
+const mJpgU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^\\s*/9j/', text: tok(text(out(msshU, 'Shell Script Result'))), WFMatchTextCaseSensitive: true, UUID: mJpgU });
+const gJpg = ifStart(out(mJpgU, 'Matches'), HAS_VALUE);
+const mWsU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(out(msshU, 'Shell Script Result'))), WFReplaceTextFind: '\\s', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: mWsU });
+const mDecU = U(); act('is.workflow.actions.base64encode', { WFInput: attach(out(mWsU, 'Updated Text')), WFEncodeMode: 'Decode', UUID: mDecU });
+const mImgU = U(); act('is.workflow.actions.setitemname', { WFInput: attach(out(mDecU, 'Base64 Decoded')), WFName: tok(text(D('machine'), ' screen.jpg')), UUID: mImgU });
+act('is.workflow.actions.previewdocument', { WFInput: attach(out(mImgU, 'Renamed Item')) });
+ifElse(gJpg);
 const mOutU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(text(out(msshU, 'Shell Script Result'))), WFMatchTextCaseSensitive: false, UUID: mOutU });
 const gMo = ifStart(out(mOutU, 'Matches'), HAS_VALUE);
 speak(out(msshU, 'Shell Script Result'), 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(gMo);
+ifEnd(gJpg);
 ifEnd(gSph);
 ifEnd(g);
 

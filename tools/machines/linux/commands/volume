@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# argument (last line): a number 0-100, up, down, mute, unmute, or nothing to just say the volume.
+# Uses your desktop's PipeWire (wpctl) or PulseAudio (pactl), so it needs you signed in on the desktop.
+v="$(printf '%s\n' "${1:-}" | sed '/^[[:space:]]*$/d' | tail -n1 | tr -d ' %' | tr 'A-Z' 'a-z')"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+if command -v wpctl >/dev/null && wpctl get-volume @DEFAULT_AUDIO_SINK@ >/dev/null 2>&1; then
+  case "$v" in
+    ''|get) ;;
+    up|louder|lauter) wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 10%+ ;;
+    down|quieter|leiser) wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%- ;;
+    mute|off|aus) wpctl set-mute @DEFAULT_AUDIO_SINK@ 1; echo "Muted."; exit 0 ;;
+    unmute|on|an) wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 ;;
+    *) if [[ "$v" =~ ^[0-9]+$ ]] && (( v <= 100 )); then wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ "$v%"
+       else echo "I didn't understand that volume."; exit 0; fi ;;
+  esac
+  out="$(wpctl get-volume @DEFAULT_AUDIO_SINK@)"   # "Volume: 0.40 [MUTED]"
+  pct="$(awk '{printf "%d", $2 * 100 + 0.5}' <<<"$out")"
+  if [[ "$out" == *MUTED* ]]; then echo "The volume is at $pct%, but it's muted."; else echo "The volume is at $pct%."; fi
+elif command -v pactl >/dev/null && pactl get-sink-volume @DEFAULT_SINK@ >/dev/null 2>&1; then
+  case "$v" in
+    ''|get) ;;
+    up|louder|lauter) pactl set-sink-mute @DEFAULT_SINK@ 0; pactl set-sink-volume @DEFAULT_SINK@ +10% ;;
+    down|quieter|leiser) pactl set-sink-volume @DEFAULT_SINK@ -10% ;;
+    mute|off|aus) pactl set-sink-mute @DEFAULT_SINK@ 1; echo "Muted."; exit 0 ;;
+    unmute|on|an) pactl set-sink-mute @DEFAULT_SINK@ 0 ;;
+    *) if [[ "$v" =~ ^[0-9]+$ ]] && (( v <= 100 )); then pactl set-sink-mute @DEFAULT_SINK@ 0; pactl set-sink-volume @DEFAULT_SINK@ "$v%"
+       else echo "I didn't understand that volume."; exit 0; fi ;;
+  esac
+  pct="$(pactl get-sink-volume @DEFAULT_SINK@ | grep -o '[0-9]*%' | head -n1)"
+  if [[ "$(pactl get-sink-mute @DEFAULT_SINK@)" == *yes* ]]; then echo "The volume is at $pct, but it's muted."; else echo "The volume is at $pct."; fi
+else
+  echo "I can't reach the sound on $(hostname). Is someone signed in on its desktop?"
+fi
