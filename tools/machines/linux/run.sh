@@ -10,7 +10,7 @@ if [[ ! "$cmd" =~ ^[a-z0-9-]+$ || -n "$extra" || ! "$b64" =~ ^[A-Za-z0-9+/=]*$ ]
   echo "That command isn't allowed."; exit 0
 fi
 if [[ "$cmd" == list ]]; then
-  ls "$dir/commands"; exit 0
+  ls "$dir/commands" | grep -v '^_'; exit 0
 fi
 if [[ ! -x "$dir/commands/$cmd" ]]; then
   echo "This machine has no command called ${cmd//-/ }."; exit 0

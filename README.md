@@ -212,6 +212,24 @@ and which of your other Tailscale computers are online or asleep, so you can ask
 without Jarvis stopping. Leave checks out with `SKIP=tailscale,gpu` and disks with `IGNORE_MOUNTS=/mnt/x` in
 `~/jarvis/status.env`. On Windows it checks drives, memory, Ollama (if installed) and a waiting restart.
 
+**Everyday PC commands.** Besides `status`, both computers answer `restart`, `lock`, `volume` (a number, up, down,
+mute, unmute), `media` (play, pause, next, previous, stop), `disk` (free space), `temperature` (CPU and graphics
+card, plus CPU load) and `downloads` (browser downloads still running, Steam downloads and game updates). Windows
+also has `sleep` and `screenshot`: the screenshot comes back to the phone and opens in Quick Look.
+
+- *Windows:* SSH logins run in a background session with no screen, sound or keyboard, so `lock`, `sleep`, `volume`,
+  `media` and `screenshot` hand the job to a scheduled task, **Jarvis desktop**, that runs as you in your signed-in
+  session (a locked screen counts as signed in). The task is made on first use, so these need no install step. If
+  nobody is signed in, Jarvis says so. Windows has no reliable CPU temperature of its own: install
+  [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) and let it start with Windows,
+  and `temperature` reads its CPU and graphics card sensors.
+- *Linux:* `lock`, `volume` and `media` act on your desktop session (logind, PipeWire or PulseAudio, and MPRIS media
+  players), so someone must be signed in there. `restart` needs the install script run once more for its sudo rule.
+- *Wake-on-LAN:* "turn on my PC" runs `wake` on the Linux machine, which sends the wake-up packet on your home
+  network, so it works while the PC is asleep or off. Add the PC's wired network address to `~/jarvis/wake.env`
+  (`gaming-pc=aa:bb:cc:dd:ee:ff`, from `Get-NetAdapter` on Windows), turn on "Wake on Magic Packet" in the network
+  adapter's Advanced settings (and Wake-on-LAN in the BIOS to wake it from off), and turn off Fast Startup.
+
 To add your own command, put a script in `~/jarvis/commands` (Linux) or
 `C:\ProgramData\jarvis\commands\NAME.ps1` (Windows) that prints one sentence for Jarvis to read
 out, and add its name to the "machine" action in `src/prompt.txt`. A computer that is asleep or off

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# argument (last line): play, pause, next, previous or stop; nothing toggles play/pause.
+# Talks to whatever media player is running on your desktop (MPRIS: Spotify, Firefox, VLC, Jellyfin Media Player...).
+v="$(printf '%s\n' "${1:-}" | sed '/^[[:space:]]*$/d' | tail -n1 | tr -d ' ' | tr 'A-Z' 'a-z')"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+case "$v" in ''|toggle|playpause) m=PlayPause ;; play) m=Play ;; pause) m=Pause ;; stop) m=Stop ;; next) m=Next ;; previous) m=Previous ;;
+  *) echo "I didn't understand that media command."; exit 0 ;; esac
+# the first player that's playing, else the first one there is
+players="$(busctl --user list --no-legend 2>/dev/null | awk '{print $1}' | grep '^org\.mpris\.MediaPlayer2\.')"
+[[ -n "$players" ]] || { echo "Nothing is playing on $(hostname)."; exit 0; }
+pick=""
+for p in $players; do
+  st="$(busctl --user get-property "$p" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player PlaybackStatus 2>/dev/null)"
+  [[ "$st" == *Playing* ]] && { pick="$p"; break; }
+done
+pick="${pick:-$(head -n1 <<<"$players")}"
+busctl --user call "$pick" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player "$m" >/dev/null 2>&1 || { echo "The player didn't respond."; exit 0; }
+app="$(sed 's/^org\.mpris\.MediaPlayer2\.//; s/\..*//' <<<"$pick")"
+case "$m" in PlayPause) echo "Pressed play/pause in $app." ;; Play) echo "Playing in $app." ;; Pause|Stop) echo "Paused $app." ;;
+  Next) echo "Next track." ;; Previous) echo "Previous track." ;; esac

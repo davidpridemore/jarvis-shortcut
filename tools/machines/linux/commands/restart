@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# a minute's delay so "cancel shutdown" can still stop it
+if sudo -n /usr/sbin/shutdown -r +1 >/dev/null 2>&1; then
+  echo "Restarting in one minute. Say cancel shutdown to stop it."
+else
+  echo "I'm not allowed to restart this machine. Run the Jarvis install script again."
+fi

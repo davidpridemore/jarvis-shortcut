@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# argument (last line): the computer to wake, a name from ~/jarvis/wake.env (gaming-pc=aa:bb:cc:dd:ee:ff)
+exec python3 "$(dirname "$0")/_extras.py" wake "${1:-}"

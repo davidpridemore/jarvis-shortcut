@@ -7,7 +7,7 @@ if ($parts.Count -gt 2 -or $cmd -cnotmatch '^[a-z0-9-]+$' -or $b64 -notmatch '^[
   "That command isn't allowed."; exit
 }
 $dir = Join-Path $PSScriptRoot 'commands'
-if ($cmd -eq 'list') { Get-ChildItem $dir -Filter *.ps1 | ForEach-Object { $_.BaseName }; exit }
+if ($cmd -eq 'list') { Get-ChildItem $dir -Filter *.ps1 | Where-Object { $_.BaseName -notlike '_*' } | ForEach-Object { $_.BaseName }; exit }
 $file = Join-Path $dir "$cmd.ps1"
 if (-not (Test-Path $file)) { "This machine has no command called $($cmd -replace '-', ' ')."; exit }
 $arg = ''
