@@ -125,7 +125,7 @@ model: gemma4:26b
 
 ### Benchmark: how well does a model run Jarvis?
 
-`tools/bench/bench.js` sends Jarvis's real prompt with 63 test requests (`tools/bench/cases.js`: everyday
+`tools/bench/bench.js` sends Jarvis's real prompt with 66 test requests (`tools/bench/cases.js`: everyday
 commands, commands for your computers, German and mixed speech, follow-ups, stop words, a crisis check) to a model and checks each JSON
 reply: the right action, the right fields, the right language and mixed-language parts. The calendar,
 reminders and weather are made up, so results can be shared.
@@ -165,6 +165,7 @@ command from its `commands` folder by name. Claude picks the name; it can never 
 | "Update the metadata for the Jellyfin libraries" | `jellyfin-metadata` (fills in what's missing, keeps your edits) | ✓ | |
 | "Super Mario Bros is the wrong movie, it's Gone with the Wind" | `jellyfin-identify` (like Identify in Jellyfin) | ✓ | |
 | "Send my last 5 photos to the Windows box" / "let me pick photos to send to Linux" | `save-photos` (originals, one at a time) | ✓ | ✓ |
+| "Is everything OK?" / "how's the Windows box?" | `status` (the media server unless you name a computer; see below) | ✓ | ✓ |
 
 **Setup:**
 
@@ -193,6 +194,14 @@ command from its `commands` folder by name. Claude picks the name; it can never 
    windows: you@gaming-pc
    ```
    Claude sees the names and descriptions, never the logins.
+
+`status` answers in one or two sentences, problems first ("One problem on media-box: Immich isn't answering.
+Everything else is fine."). On Linux it checks disks (90% full is a problem), memory, failed systemd services,
+Jellyfin (answers, API key, a failed library scan in the last two days, who is watching), Immich (if
+`~/immich-app` exists or `IMMICH_URL=` is set), an NVIDIA GPU's temperature, a restart waiting after updates,
+and which of your other Tailscale computers are online or asleep, so you can ask about a computer that's off
+without Jarvis stopping. Leave checks out with `SKIP=tailscale,gpu` and disks with `IGNORE_MOUNTS=/mnt/x` in
+`~/jarvis/status.env`. On Windows it checks drives, memory, Ollama (if installed) and a waiting restart.
 
 To add your own command, put a script in `~/jarvis/commands` (Linux) or
 `C:\ProgramData\jarvis\commands\NAME.ps1` (Windows) that prints one sentence for Jarvis to read
