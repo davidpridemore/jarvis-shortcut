@@ -70,6 +70,8 @@ const speakIn = (t, code, loc) => code === 'es' ? speak(t, loc, null, ES_RATE) :
 // speakAs reads in SpeakLang: the saved Voice setting (jarvis-voice.txt) if it names a language, else the reply's lang
 const speakLang = (t, langT) => langSwitch(langT, (c, loc) => speakIn(t, c, loc), () => speakIn(t, 'en'));
 const speakAs = t => speakLang(t, text(variable('SpeakLang')));
+// debug mode ("debug on"): name the AI that answered
+const debugSay = who => { const gd = ifStart(text(variable('Debug')), IS, 'on'); speak(text('Answered by ', who, '.'), 'en-US', 'com.apple.siri.natural.simone'); ifEnd(gd); };
 // Text can't be turned into a Location reliably, so build one with the Street Address action
 const addressFromReply = () => {
   const u = U(); act('is.workflow.actions.address', {
@@ -561,6 +563,18 @@ const fillPrompt = tplVar => {
   return cur;
 };
 
+// any OpenAI-compatible chat API (Groq, Ollama, LM Studio, OpenRouter...): the prompt goes in a JSON body written as text,
+// so backslashes, quotes, line breaks and control characters are escaped first
+// Groq's model: answers commands (short prompt) and, being a vision model, looks at screenshots and photos for "read"
+const GROQ_MODEL = 'qwen/qwen3.8-27b';
+const jsonEsc = (t) => {
+  let cur = t;
+  for (const [find, repl] of [['\\\\', '\\\\\\\\'], ['"', '\\\\"'], ['\\r?\\n', '\\\\n'], ['[\\x00-\\x1F]', ' ']]) {
+    const u = U(); act('is.workflow.actions.text.replace', { WFInput: tok(cur), WFReplaceTextFind: find, WFReplaceTextReplace: repl, WFReplaceTextRegularExpression: true, UUID: u });
+    cur = out(u, 'Updated Text');
+  }
+  return cur;
+};
 if (TEST) {
   act('is.workflow.actions.setvariable', { WFInput: attach(DICTATED), WFVariableName: 'Reply' });
 } else {
@@ -611,16 +625,6 @@ const askLocally = () => {
   act('is.workflow.actions.setvariable', { WFInput: attach(text('Locally AI')), WFVariableName: 'Brain' });
   ifEnd(gLo);
 };
-// any OpenAI-compatible chat API (Groq, Ollama, LM Studio, OpenRouter...): the prompt goes in a JSON body written as text,
-// so backslashes, quotes, line breaks and control characters are escaped first
-const jsonEsc = (t) => {
-  let cur = t;
-  for (const [find, repl] of [['\\\\', '\\\\\\\\'], ['"', '\\\\"'], ['\\r?\\n', '\\\\n'], ['[\\x00-\\x1F]', ' ']]) {
-    const u = U(); act('is.workflow.actions.text.replace', { WFInput: tok(cur), WFReplaceTextFind: find, WFReplaceTextReplace: repl, WFReplaceTextRegularExpression: true, UUID: u });
-    cur = out(u, 'Updated Text');
-  }
-  return cur;
-};
 const askAPI = (brain, urlT, modelT, keyT, prompt) => {
   const body = text('{"model":"', modelT, '","messages":[{"role":"user","content":"', jsonEsc(prompt), '"}],"temperature":0,"stream":false,"response_format":{"type":"json_object"}}');
   const rU = U(); act('is.workflow.actions.downloadurl', {
@@ -638,7 +642,6 @@ const askAPI = (brain, urlT, modelT, keyT, prompt) => {
   act('is.workflow.actions.setvariable', { WFInput: attach(text(brain)), WFVariableName: 'Brain' });
   ifEnd(gJ);
 };
-const GROQ_MODEL = 'qwen/qwen3.8-27b';
 const askGroq = () => {
   const gG = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
   const gK = ifStart(variable('GroqKey'), HAS_VALUE);
@@ -676,6 +679,27 @@ const dictU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attac
 const D = k => out(dictU, 'Dictionary', key(k));
 const ACTION = text(D('action'));
 const SAY = text(D('say'));
+// what Jarvis said this turn, for the history: say, or what the phone itself answered (battery, location, a computer's reply...)
+act('is.workflow.actions.setvariable', { WFInput: attach(SAY), WFVariableName: 'Said' });
+// history: add this turn (what I said and what Jarvis said or did), keep the last part, save it.
+// Also run before actions that leave Jarvis (open a link or app), so the next conversation knows about them.
+const recordHistory = () => {
+  const histT = text('Me: ', DICTATED, '\nClaude: ', variable('Said'));
+  act('is.workflow.actions.appendvariable', { WFInput: attach(histT), WFVariableName: 'History', UUID: U() });
+  // keep the last ~2500 characters, starting at a line (not mid-word); if one entry is longer, just the last 2500 characters
+  const hfull = text(variable('History'));
+  const hmU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?m)^[^\\n][\\s\\S]{0,2499}\\z', text: tok(hfull), WFMatchTextCaseSensitive: false, UUID: hmU });
+  const hcU = U(); act('is.workflow.actions.text.combine', { text: attach(out(hmU, 'Matches')), WFTextSeparator: 'Custom', WFTextCustomSeparator: '', UUID: hcU });
+  const hkU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(out(hcU, 'Combined Text')), WFMatchTextCaseSensitive: false, UUID: hkU });
+  const gHk = ifStart(out(hkU, 'Matches'), HAS_VALUE);
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(hcU, 'Combined Text')), WFVariableName: 'History' });
+  ifElse(gHk);
+  const hm2U = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '[\\s\\S]{0,2500}$', text: tok(hfull), WFMatchTextCaseSensitive: false, UUID: hm2U });
+  const hc2U = U(); act('is.workflow.actions.text.combine', { text: attach(out(hm2U, 'Matches')), WFTextSeparator: 'Custom', WFTextCustomSeparator: '', UUID: hc2U });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(hc2U, 'Combined Text')), WFVariableName: 'History' });
+  ifEnd(gHk);
+  act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(variable('History'))), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-history.txt' });
+};
 const LANG = text(D('lang'));
 
 // log every turn to jarvis-log.txt (Shortcuts folder) so problems talking to Jarvis can be reviewed later
@@ -1106,7 +1130,18 @@ ifEnd(g);
 g = ifStart(ACTION, IS, 'open');
 const ouU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(D('url')), WFReplaceTextFind: '^calshow:.*$', WFReplaceTextReplace: 'calshow:', WFReplaceTextRegularExpression: true, UUID: ouU });
 const ou2U = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(ouU, 'Updated Text')), WFReplaceTextFind: '^([A-Za-z][A-Za-z0-9+.-]*)://$', WFReplaceTextReplace: '$1://open', WFReplaceTextRegularExpression: true, UUID: ou2U });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' (Opened ', out(ou2U, 'Updated Text'), ')')), WFVariableName: 'Said' });
+recordHistory();
 act('is.workflow.actions.openurl', { WFInput: tok(out(ou2U, 'Updated Text')) });
+act('is.workflow.actions.exit', {});
+ifEnd(g);
+
+// app: open an installed app by its name, for apps whose URL scheme the AI doesn't know (a guessed scheme like
+// voyager://open fails, the real one is vger://). Open App takes the name as text and finds the app.
+g = ifStart(ACTION, IS, 'app');
+act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' (Opened the app ', D('name'), ')')), WFVariableName: 'Said' });
+recordHistory();
+act('is.workflow.actions.openapp', { WFSelectedApp: attach(text(D('name'))) });
 act('is.workflow.actions.exit', {});
 ifEnd(g);
 
@@ -1134,7 +1169,9 @@ ifEnd(g);
 // battery
 g = ifStart(ACTION, IS, 'battery');
 const btU = U(); act('is.workflow.actions.getbatterylevel', { UUID: btU });
-speak(text('Battery is at ', out(btU, 'Battery Level'), ' percent.'), 'en-US', 'com.apple.siri.natural.simone');
+const btT = text('Battery is at ', out(btU, 'Battery Level'), ' percent.');
+speak(btT, 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(btT), WFVariableName: 'Said' });
 ifEnd(g);
 
 // playback: play / pause / next / previous
@@ -1151,7 +1188,9 @@ g = ifStart(ACTION, IS, 'shazam');
 const shU = U(); act('is.workflow.actions.shazamMedia', { WFShazamMediaActionShowWhenRun: true, WFShazamMediaActionErrorIfNotRecognized: false, UUID: shU });
 const SH = out(shU, 'Shazam Media');
 const gSh = ifStart(SH, HAS_VALUE);
-speak(text('That is ', { ...SH, Aggrandizements: prop('Title') }, ' by ', { ...SH, Aggrandizements: prop('Artist') }, '.'), 'en-US', 'com.apple.siri.natural.simone');
+const shT = text('That is ', { ...SH, Aggrandizements: prop('Title') }, ' by ', { ...SH, Aggrandizements: prop('Artist') }, '.');
+speak(shT, 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(shT), WFVariableName: 'Said' });
 ifElse(gSh);
 speak("I couldn't recognize that song.", 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(gSh);
@@ -1185,16 +1224,49 @@ eachEnd(rlg);
 const rjU = U(); act('is.workflow.actions.text.combine', { text: attach(out(rsplU, 'Split Text')), WFTextSeparator: 'Custom', WFTextCustomSeparator: ', ', UUID: rjU });
 const rdDone = text('Added to ', D('list'), ': ', out(rjU, 'Combined Text'), '.');
 speakAs(rdDone);
-act('is.workflow.actions.appendvariable', { WFInput: attach(text('\n(Photo read: ', rdDone, ')')), WFVariableName: 'History', UUID: U() });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' ', rdDone)), WFVariableName: 'Said' });
 ifElse(gRdL);
+// With Groq, its vision model sees the picture itself (OCR alone made Claude guess that numbers were notification badges).
+// Without Groq, or if Groq gave no answer, Claude gets the OCR text and is told it can't see the picture.
+act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'RdAns' });
+const gRdG = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
+const gRdK = ifStart(variable('GroqKey'), HAS_VALUE);
+const rszU = U(); act('is.workflow.actions.image.resize', { WFImage: attach(variable('Img')), WFImageResizeKey: 'Longest Edge', WFImageResizeLength: '1600', UUID: rszU });
+const jpgU = U(); act('is.workflow.actions.image.convert', { WFInput: attach(out(rszU, 'Resized Image')), WFImageFormat: 'JPEG', WFImageCompressionQuality: 0.7, WFImagePreserveMetadata: false, UUID: jpgU });
+const i64U = U(); act('is.workflow.actions.base64encode', { WFInput: attach(out(jpgU, 'Converted Image')), WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None', UUID: i64U });
+const vqT = text('You are a voice assistant. The image is ', D('source'), ' (screen = a screenshot of my iPhone, camera = a photo I just took). Request: ', D('question'),
+  '\nAnswer in 1-5 short spoken sentences, plain text, no lists or markdown, in language ', D('lang'), '. Only say what you can actually see. If you are not sure what something is, say so instead of guessing.');
+const vbody = text('{"model":"', GROQ_MODEL, '","messages":[{"role":"user","content":[{"type":"text","text":"', jsonEsc(vqT), '"},{"type":"image_url","image_url":{"url":"data:image/jpeg;base64,', out(i64U, 'Base64 Encoded'), '"}}]}],"temperature":0.2,"stream":false}');
+const visU = U(); act('is.workflow.actions.downloadurl', {
+  WFURL: 'https://api.groq.com/openai/v1/chat/completions', WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(vbody),
+  WFHTTPHeaders: dictField([['Content-Type', tok('application/json')], ['Authorization', tok(text('Bearer ', variable('GroqKey')))]]),
+  ShowWhenRun: false, UUID: visU });
+const vchU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(visU, 'Contents of URL')), WFDictionaryKey: 'choices', WFGetDictionaryValueType: 'Value', UUID: vchU });
+const vc1U = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(vchU, 'Dictionary Value')), WFItemSpecifier: 'First Item', UUID: vc1U });
+const vmsU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(vc1U, 'Item from List')), WFDictionaryKey: 'message', WFGetDictionaryValueType: 'Value', UUID: vmsU });
+const vctU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(vmsU, 'Dictionary Value')), WFDictionaryKey: 'content', WFGetDictionaryValueType: 'Value', UUID: vctU });
+// drop a <think> block if the model shows its reasoning
+const vthU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(out(vctU, 'Dictionary Value'))), WFReplaceTextFind: '(?s)<think>.*?</think>\\s*', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: vthU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(vthU, 'Updated Text')), WFVariableName: 'RdAns' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text('Groq vision')), WFVariableName: 'RdBy' });
+ifEnd(gRdK);
+ifEnd(gRdG);
+const rdHasU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\p{L}', text: tok(text(variable('RdAns'))), WFMatchTextCaseSensitive: false, UUID: rdHasU });
+const gRdNo = ifStart(out(rdHasU, 'Matches'), NO_VALUE);
 const rcU = U();
 act('com.anthropic.claude.ClaudeAppIntentsExtension', {
-  message: tok('You are a voice assistant. Answer in 1-5 short spoken sentences, plain text, no lists or markdown. Language: ', D('lang'), '. Request: ', D('question'), '\n\nText found in the image:\n', out(ocrU, 'Text from Image')),
+  message: tok('You are a voice assistant. Answer in 1-5 short spoken sentences, plain text, no lists or markdown. Language: ', D('lang'), '. Request: ', D('question'),
+    '\n\nYou can NOT see the image: you only get the text that OCR found in it, line by line, without positions, icons or colors. Work only with that text. Never guess what a number, letter or icon is (an unread count, a badge, a price); if something has no clear meaning, leave it out. If the request needs the picture itself, say you could only read its text.\n\nText found in the image:\n', out(ocrU, 'Text from Image')),
   AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeAppIntentsExtension' },
   UUID: rcU, ShowWhenRun: false,
 });
-speakAs(out(rcU, 'Ask Claude'));
-act('is.workflow.actions.appendvariable', { WFInput: attach(text('\n(Text read: ', out(ocrU, 'Text from Image'), ')\n(Answer: ', out(rcU, 'Ask Claude'), ')')), WFVariableName: 'History', UUID: U() });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(rcU, 'Ask Claude')), WFVariableName: 'RdAns' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text('Claude, from the text only')), WFVariableName: 'RdBy' });
+ifEnd(gRdNo);
+speakAs(text(variable('RdAns')));
+debugSay(text(variable('RdBy')));
+// the history keeps the text that was read too, so "where do you see that?" can be answered
+act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' (Text read: ', out(ocrU, 'Text from Image'), ') ', variable('RdAns'))), WFVariableName: 'Said' });
 ifEnd(gRdL);
 ifEnd(g);
 
@@ -1212,7 +1284,7 @@ act('com.anthropic.claude.ClaudeAppIntentsExtension', {
   UUID: icU, ShowWhenRun: false,
 });
 speakAs(out(icU, 'Ask Claude'));
-act('is.workflow.actions.appendvariable', { WFInput: attach(text('\n(Messages answer: ', out(icU, 'Ask Claude'), ')')), WFVariableName: 'History', UUID: U() });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' ', out(icU, 'Ask Claude'))), WFVariableName: 'Said' });
 act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-inbox.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('--- read ---\n')) });
 ifElse(gIb);
 speak("No messages saved yet. Set up the Jarvis Inbox automation first, it's in the readme.", 'en-US', 'com.apple.siri.natural.simone');
@@ -1223,7 +1295,9 @@ ifEnd(g);
 g = ifStart(ACTION, IS, 'whereami');
 const waU = U(); act('is.workflow.actions.getcurrentlocation', { UUID: waU });
 const WA = out(waU, 'Current Location');
-speak(text("You're at ", { ...WA, Aggrandizements: prop('Street') }, ', ', { ...WA, Aggrandizements: prop('City') }, '.'), 'en-US', 'com.apple.siri.natural.simone');
+const waT = text("You're at ", { ...WA, Aggrandizements: prop('Street') }, ', ', { ...WA, Aggrandizements: prop('City') }, '.');
+speak(waT, 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(waT), WFVariableName: 'Said' });
 ifEnd(g);
 
 // parking: remember the spot / take me back
@@ -1335,7 +1409,9 @@ speak(out(spSshU, 'Shell Script Result'), 'en-US', 'com.apple.siri.natural.simon
 ifEnd(gSop);
 eachEnd(sphG);
 const spCntU = U(); act('is.workflow.actions.count', { WFCountType: 'Items', Input: attach(variable('Pics')), UUID: spCntU });
-speak(text('Sent ', out(spCntU, 'Count'), ' photos to ', D('machine'), '.'), 'en-US', 'com.apple.siri.natural.simone');
+const spT = text('Sent ', out(spCntU, 'Count'), ' photos to ', D('machine'), '.');
+speak(spT, 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(spT), WFVariableName: 'Said' });
 ifElse(gSph);
 // argument lines: find, title, year (jellyfin-identify), then value (volume level, media key, the computer to wake)
 const mB64U = U(); act('is.workflow.actions.base64encode', { WFInput: attach(text(D('find'), '\n', D('title'), '\n', D('year'), '\n', D('value'))), WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None', UUID: mB64U });
@@ -1350,10 +1426,17 @@ const mWsU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(ou
 const mDecU = U(); act('is.workflow.actions.base64encode', { WFInput: attach(out(mWsU, 'Updated Text')), WFEncodeMode: 'Decode', UUID: mDecU });
 const mImgU = U(); act('is.workflow.actions.setitemname', { WFInput: attach(out(mDecU, 'Base64 Decoded')), WFName: tok(text(D('machine'), ' screen.jpg')), UUID: mImgU });
 act('is.workflow.actions.previewdocument', { WFInput: attach(out(mImgU, 'Renamed Item')) });
+act('is.workflow.actions.setvariable', { WFInput: attach(text('(Showed the screen of ', D('machine'), '.)')), WFVariableName: 'Said' });
 ifElse(gJpg);
 const mOutU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(text(out(msshU, 'Shell Script Result'))), WFMatchTextCaseSensitive: false, UUID: mOutU });
 const gMo = ifStart(out(mOutU, 'Matches'), HAS_VALUE);
 speak(out(msshU, 'Shell Script Result'), 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(text(D('machine'), ' answered: ', out(msshU, 'Shell Script Result'))), WFVariableName: 'Said' });
+ifElse(gMo);
+// no answer at all: say so, instead of silence (and an empty line in the history)
+const mNoT = text(D('machine'), " didn't answer.");
+speak(mNoT, 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(mNoT), WFVariableName: 'Said' });
 ifEnd(gMo);
 ifEnd(gJpg);
 ifEnd(gSph);
@@ -1399,22 +1482,7 @@ ifEnd(g);
 // stop
 g = ifStart(ACTION, IS, 'stop'); act('is.workflow.actions.exit', {}); ifEnd(g);
 
-// history
-const histT = text('Me: ', DICTATED, '\nClaude: ', SAY);
-act('is.workflow.actions.appendvariable', { WFInput: attach(histT), WFVariableName: 'History', UUID: U() });
-// keep the last ~2500 characters, starting at a line (not mid-word); if one entry is longer, just the last 2500 characters
-const hfull = text(variable('History'));
-const hmU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?m)^[^\\n][\\s\\S]{0,2499}\\z', text: tok(hfull), WFMatchTextCaseSensitive: false, UUID: hmU });
-const hcU = U(); act('is.workflow.actions.text.combine', { text: attach(out(hmU, 'Matches')), WFTextSeparator: 'Custom', WFTextCustomSeparator: '', UUID: hcU });
-const hkU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(out(hcU, 'Combined Text')), WFMatchTextCaseSensitive: false, UUID: hkU });
-const gHk = ifStart(out(hkU, 'Matches'), HAS_VALUE);
-act('is.workflow.actions.setvariable', { WFInput: attach(out(hcU, 'Combined Text')), WFVariableName: 'History' });
-ifElse(gHk);
-const hm2U = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '[\\s\\S]{0,2500}$', text: tok(hfull), WFMatchTextCaseSensitive: false, UUID: hm2U });
-const hc2U = U(); act('is.workflow.actions.text.combine', { text: attach(out(hm2U, 'Matches')), WFTextSeparator: 'Custom', WFTextCustomSeparator: '', UUID: hc2U });
-act('is.workflow.actions.setvariable', { WFInput: attach(out(hc2U, 'Combined Text')), WFVariableName: 'History' });
-ifEnd(gHk);
-act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(variable('History'))), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-history.txt' });
+recordHistory();
 
 act('is.workflow.actions.repeat.count', { UUID: U(), GroupingIdentifier: loopG, WFControlFlowMode: 2 });
 
