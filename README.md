@@ -271,6 +271,43 @@ public signing service of the [Cherri Playground](https://playground.cherrilang.
 This uploads the unsigned shortcut (including your prompt) to that third-party server, so keep
 secrets out of the prompt.
 
+## Update without reinstalling (your own server)
+
+Jarvis can fetch its prompt from a computer of yours each time it starts, so a prompt change
+reaches the phone without a rebuild. The same file tells the phone when there is a newer build;
+Jarvis then says "A new version of Jarvis is ready" and opens it (iOS can't replace a shortcut
+silently, so you tap Download, open the file and choose Replace). "Later" waits until the next day.
+
+The server only answers on your Tailscale address, and the prompt (with any personal parts of
+`prompt.local.txt`) never goes to GitHub.
+
+1. **On the server** (Linux, as your normal user, no sudo):
+   ```sh
+   bash tools/server/install.sh "ssh-ed25519 AAAA... jarvis-publish"
+   ```
+   The key comes from step 2 (run `npm run publish` once and it prints it). The script installs a
+   small web server in `~/jarvis-www` (port 8765, started by cron every minute so it survives
+   restarts) and lets that key run only `receive.sh`, which accepts `jarvis.json` and a signed
+   `Jarvis.shortcut` and nothing else. It prints the address for step 2.
+2. **On your PC:** put that address in `src/sync.local.txt`
+   (e.g. `http://100.x.y.z:8765/jarvis.json`), then
+   ```sh
+   npm run build && npm run sign
+   npm run publish -- you@server     # remembered in src/publish.local.txt
+   ```
+   Install that build on the phone once. From then on:
+   - **Prompt change:** edit `src/prompt.local.txt` (or `prompt.txt`, `prompt.lite.txt`) and run
+     `npm run publish`. The next "Hey Jarvis" uses it.
+   - **Shortcut change:** `npm run build && npm run sign && npm run publish`. The build id is a
+     hash of the code, not the prompts, so a prompt-only rebuild doesn't ask the phone to reinstall.
+
+On the phone, Jarvis keeps the last downloaded copy in `jarvis-sync.json` and uses it when the
+phone is offline; before the first download it uses the prompt built into the shortcut.
+Shortcuts can't catch a failed download: if the phone is online but can't reach the server
+(Tailscale off, server down), iOS stops that run with an error. Jarvis notices this on the next
+run, skips the download once and uses the saved copy, then tries again the run after.
+Without `src/sync.local.txt` the build works exactly as before, with no server.
+
 ## Personalize it
 
 - Copy `src/prompt.txt` to `src/prompt.local.txt` and edit it. The build uses the local file if
@@ -303,6 +340,8 @@ src/prompt.txt      instructions sent to Claude (public template)
 src/prompt.lite.txt short version of the prompt for small or rate-limited models
 tools/bench/        benchmark: how well a model runs Jarvis (cases, script, results)
 tools/machines/     scripts that let Jarvis run commands on your Linux and Windows computers
+tools/server/       optional server for live prompts and update checks (see above)
+tools/publish.js    sends the prompts and the newest build to that server
 tools/sign.js       signs a plist through the Cherri Playground
 tools/bplist.js     decodes binary plists, for studying shortcuts others share
 docs/ACTIONS.md     every action, its keys and status

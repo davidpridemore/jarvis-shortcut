@@ -13,6 +13,7 @@
     "build:launcher": "node src/launcher.js build/Hey-Jarvis.plist",
     "sign:launcher": "node tools/sign.js build/Hey-Jarvis.plist build/Hey-Jarvis.shortcut \"Hey Jarvis\"",
     "build:inbox": "node src/inbox.js build/Jarvis-Inbox.plist",
+    "publish": "node tools/publish.js",
     "sign:inbox": "node tools/sign.js build/Jarvis-Inbox.plist build/Jarvis-Inbox.shortcut \"Jarvis Inbox\""
   },
   "engines": {
