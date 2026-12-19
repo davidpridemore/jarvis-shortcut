@@ -33,8 +33,9 @@ The shortcut is generated from code (`src/build.js`), so it can be built and sig
 | Your own AI | "Use my PC" (your own model, e.g. Ollama), "Use Groq", "Debug mode on" ([details](#bring-your-own-model)) |
 | Your computers | "Shut down the Linux box", "Scan the Jellyfin libraries", "Send my last 5 photos to Linux", "Super Mario Bros is the wrong movie, it's Gone with the Wind" ([details](#control-your-computers)) |
 
-It understands English, German and Spanish, including mixed speech like Denglish or Spanglish
-and garbled dictation (see [Voices and Spanish](#voices-and-spanish)).
+It listens and speaks in the languages you pick in setup (English, German, Spanish, French, Italian,
+Portuguese, Dutch, Polish, Turkish, Japanese), including mixed speech like Denglish or Spanglish
+and garbled dictation (see [Languages](#languages)).
 
 **Help wanted:** CarPlay, especially music, is the weakest part. See
 [Help wanted: CarPlay](#help-wanted-carplay).
@@ -61,7 +62,8 @@ and garbled dictation (see [Voices and Spanish](#voices-and-spanish)).
    version can reset these, so expect one more round after each update.
 5. On the first run Jarvis asks **which apps you have** (Claude, Locally AI, Google Maps,
    Spotify, WhatsApp, Signal, Proton VPN, Groq). Tick the ones installed. The answer is saved in
-   `Shortcuts/jarvis-apps.txt` in iCloud Drive. Say "setup" any time to change it.
+   `Shortcuts/jarvis-apps.txt` in iCloud Drive. Then it asks **which languages you speak** and which one
+   to start in (saved in `jarvis-languages.txt`). Say "setup" any time to change either.
 
 ## Which AI answers, and app fallbacks
 
@@ -349,13 +351,15 @@ If you've found a reliable way to start music from a shortcut in CarPlay, with S
 Music or another app, please open an issue or a pull request. The music code is in
 `src/build.js` (search for `'music'` and `'radio'`).
 
-## English, German and Denglish (Groq)
+## Languages
 
-Apple dictation understands one language at a time, but stops as soon as you stop talking. For mixed speech, tick **Groq** in setup (say "setup" to redo it) and paste a free API key from [console.groq.com](https://console.groq.com) → API Keys. Then say **"Denglish"** to switch on Denglish mode: Jarvis records 15 seconds per command (if you say nothing, it ends) and Groq's free Whisper large-v3 transcribes any mix of English and German. Say **"English"** or **"Deutsch"** to switch back to dictation. The key is stored only in your Shortcuts folder (jarvis-groq.txt). If Groq fails, Jarvis falls back to dictation.
+On the first run (and whenever you say **"setup"**) Jarvis asks which languages you speak, from English, German, Spanish, French, Italian, Portuguese, Dutch, Polish, Turkish and Japanese, and which one to start in. Pick only English and Spanish, for example, and Jarvis only listens and answers in those two. The list is saved in `jarvis-languages.txt` (first line `main: en`, second line `English (en), Spanish (es)`). Adding another language is one line in `LANGS` at the top of `src/build.js`.
 
-## Voices and Spanish
+**Listening.** Apple dictation understands one language at a time and stops as soon as you stop talking. Jarvis starts in your main language and switches to the language of its last reply, so answering in Spanish means it listens in Spanish next. Say "English", "Deutsch", "en español" and so on to switch.
 
-Replies are read by an English, German or Spanish voice, matching the language. Mixed answers (say, an English explanation with German examples) are read piece by piece, each in its own voice. Say **"use the German voice"** to have the German voice read everything, so English sounds German-accented and German is pronounced right; **"normal voices"** switches back (saved in jarvis-voice.txt). Say **"Spanish"** / **"en español"** for Spanish replies and listening; Denglish mode is tuned for English and German, so for Spanish switch to Spanish listening.
+**Mixed speech (Groq).** For Denglish, Spanglish or any mix of your languages, tick **Groq** in setup and paste a free API key: sign in at [console.groq.com](https://console.groq.com), open **API Keys**, tap **Create API Key** and copy it. You only do this once; the key is stored only in your Shortcuts folder (jarvis-groq.txt). Then say **"Denglish"**, **"Spanglish"** or **"mixed"**: Jarvis records 15 seconds per command (if you say nothing, it ends) and Groq's free Whisper large-v3 transcribes any mix of your languages. Say a single language ("English", "Deutsch") to switch back to dictation. If Groq fails, Jarvis falls back to dictation. (Groq, with a q, is an AI hosting company, unrelated to xAI's Grok.)
+
+**Voices.** Replies are read by the voice of their language. Mixed answers (say, an English explanation with German examples) are read piece by piece, each in its own voice. Say **"use the German voice"** to have one voice read everything, so English sounds German-accented and German is pronounced right; **"normal voices"** switches back (saved in jarvis-voice.txt). For more natural voices, download them in iPhone Settings → Accessibility → Spoken Content → Voices.
 
 ## Reading your text messages (Jarvis Inbox)
 

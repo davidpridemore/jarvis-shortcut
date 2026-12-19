@@ -42,8 +42,8 @@ Status:
 | `radio` | — | Spotify "Play Radio": starts a station from your listening | Example |
 | `vpn` | country | Proton VPN: connect to a country | Example |
 | `vpnoff` | — | Proton VPN: disconnect | Example |
-| `listen` | mode (en, de, es, mix) | Switch listening: English, German, Spanish, or mixed via Groq | Example |
-| `voice` | name (auto, de, es, en) | Who reads replies: each language its own voice, or one voice for everything (saved in jarvis-voice.txt) | Example |
+| `listen` | mode (a language code, or mix) | Switch listening: one of your languages, or mixed via Groq | Example |
+| `voice` | name (auto, or a language code: en, de, es, fr…) | Who reads replies: each language its own voice, or one voice for everything (saved in jarvis-voice.txt) | Example |
 | `talklong` | seconds | Next request is recorded for that long (tap stop to finish early), transcribed by Groq | Example |
 | `more` | — | "I still have more to say": Jarvis says "Go on." and treats your next message as part of the same request | Example |
 | `newlist` | name, items | Creates a Reminders list, optionally with first items (iOS 18+) | Example |
