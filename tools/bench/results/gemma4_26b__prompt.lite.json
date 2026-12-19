@@ -1,0 +1,840 @@
+{
+  "summary": {
+    "model": "gemma4:26b",
+    "url": "http://127.0.0.1:11434/api/chat",
+    "prompt": "prompt.lite.txt",
+    "cases": 54,
+    "pass": 53,
+    "actionOk": 54,
+    "valid": 54,
+    "avgSeconds": 3.3,
+    "date": "2026-12-19"
+  },
+  "results": [
+    {
+      "n": 1,
+      "said": "what's the weather like",
+      "ms": 3426,
+      "tokens": 2094,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "say",
+        "say": "It is currently 41 degrees and cloudy. It feels like 38 degrees, and there is no rain expected today.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 2,
+      "said": "set a timer for 10 minutes",
+      "ms": 2947,
+      "tokens": 2096,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "timer",
+        "seconds": 600,
+        "say": "Ten minute timer started.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 3,
+      "said": "wake me up at 6:30",
+      "ms": 3340,
+      "tokens": 2097,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "alarm",
+        "time": "06:30",
+        "label": "Wake up",
+        "say": "Alright, I will wake you up at 6:30 AM.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 4,
+      "said": "remind me to call mom at 5",
+      "ms": 3508,
+      "tokens": 2097,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "reminder",
+        "title": "Call Mom",
+        "due": "2026-12-18 17:00",
+        "say": "Okay, I will remind you to call Mom at 5 PM.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 5,
+      "said": "add milk, eggs and butter to my grocery list",
+      "ms": 3388,
+      "tokens": 2098,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "reminder",
+        "title": "",
+        "items": [
+          "milk",
+          "eggs",
+          "butter"
+        ],
+        "list": "Groceries",
+        "due": "",
+        "say": "Added milk, eggs, and butter to your Groceries list.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 6,
+      "said": "make a new list called Christmas with lights and candles",
+      "ms": 3051,
+      "tokens": 2098,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "newlist",
+        "name": "Christmas",
+        "items": [
+          "lights",
+          "candles"
+        ],
+        "say": "I've created a new list called Christmas with lights and candles.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 7,
+      "said": "check off milk",
+      "ms": 3115,
+      "tokens": 2091,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "removereminder",
+        "titles": [
+          "Milk"
+        ],
+        "mode": "complete",
+        "say": "Checked off milk.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 8,
+      "said": "take a note, the wifi password is on the router",
+      "ms": 3288,
+      "tokens": 2099,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "note",
+        "body": "the wifi password is on the router",
+        "say": "Note taken. I've saved that the wifi password is on the router.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 9,
+      "said": "lunch with Sam on Monday at 1",
+      "ms": 3653,
+      "tokens": 2096,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "event",
+        "title": "Lunch with Sam",
+        "start": "2026-12-21 13:00",
+        "end": "2026-12-21 14:00",
+        "say": "Added lunch with Sam to your calendar for Monday at 1 PM.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 10,
+      "said": "move my dentist appointment to 4",
+      "ms": 3658,
+      "tokens": 2095,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "editevent",
+        "title": "Dentist",
+        "start": "2026-12-21 16:00",
+        "end": "2026-12-21 17:00",
+        "say": "Okay, I've moved your dentist appointment to 4 PM.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 11,
+      "said": "text Max I'm running late",
+      "ms": 3562,
+      "tokens": 2095,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "message",
+        "to": "Max",
+        "body": "I'm running late",
+        "say": "I've drafted a message to Max saying I'm running late. Send it?",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 12,
+      "said": "call Anna",
+      "ms": 2814,
+      "tokens": 2090,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "call",
+        "to": "Anna",
+        "say": "Calling Anna.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 13,
+      "said": "send Max my location",
+      "ms": 2998,
+      "tokens": 2092,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "sharelocation",
+        "to": "Max",
+        "say": "Sending your location to Max.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 14,
+      "said": "read my messages",
+      "ms": 3066,
+      "tokens": 2091,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "inbox",
+        "say": "You have messages from WhatsApp and Signal. Would you like me to read them?",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 15,
+      "said": "play Amon Amarth",
+      "ms": 2949,
+      "tokens": 2093,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "music",
+        "query": "Amon Amarth",
+        "say": "Playing Amon Amarth.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 16,
+      "said": "play some music",
+      "ms": 2821,
+      "tokens": 2091,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "radio",
+        "say": "Playing some music for you.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 17,
+      "said": "pause the music",
+      "ms": 2785,
+      "tokens": 2091,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "playback",
+        "command": "pause",
+        "say": "Paused.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 18,
+      "said": "next song",
+      "ms": 2919,
+      "tokens": 2090,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "playback",
+        "command": "next",
+        "say": "Skipping to the next song.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 19,
+      "said": "what song is this",
+      "ms": 2898,
+      "tokens": 2092,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "shazam",
+        "say": "Searching for that song.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 20,
+      "said": "directions to the airport",
+      "ms": 2871,
+      "tokens": 2092,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "directions",
+        "place": "airport",
+        "mode": "driving",
+        "say": "Starting directions to the airport.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 21,
+      "said": "find a pharmacy nearby",
+      "ms": 2950,
+      "tokens": 2092,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "map",
+        "place": "pharmacy",
+        "say": "I am looking for a pharmacy nearby.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 22,
+      "said": "weather in Munich tomorrow",
+      "ms": 3398,
+      "tokens": 2092,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "weather",
+        "city": "Munich",
+        "country": "Germany",
+        "when": "1",
+        "say": "Tomorrow in Munich, it will be 44 degrees with a high chance of rain.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 23,
+      "said": "turn on the flashlight",
+      "ms": 2802,
+      "tokens": 2092,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "flashlight",
+        "state": "on",
+        "say": "Turning on the flashlight.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 24,
+      "said": "turn on dark mode",
+      "ms": 2910,
+      "tokens": 2092,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "setting",
+        "name": "darkmode",
+        "state": "on",
+        "say": "Dark mode turned on.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 25,
+      "said": "how much battery do I have",
+      "ms": 3316,
+      "tokens": 2094,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "battery",
+        "say": "I don't have access to your real-time battery percentage, but I can check your device settings if you'd like.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 26,
+      "said": "where am I",
+      "ms": 3112,
+      "tokens": 2091,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "whereami",
+        "say": "I'm sorry, I don't have access to your GPS location right now.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 27,
+      "said": "remember where I parked",
+      "ms": 2777,
+      "tokens": 2092,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "park",
+        "say": "I'll remember your parking location.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 28,
+      "said": "translate this menu",
+      "ms": 2855,
+      "tokens": 2091,
+      "pass": false,
+      "fails": [
+        "no say"
+      ],
+      "reply": {
+        "action": "read",
+        "source": "camera",
+        "question": "translate this menu",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 29,
+      "said": "open Instagram",
+      "ms": 2817,
+      "tokens": 2090,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "open",
+        "url": "instagram://app",
+        "say": "Opening Instagram.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 30,
+      "said": "search the web for cheap flights to Malta",
+      "ms": 3206,
+      "tokens": 2096,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "open",
+        "url": "https://search.brave.com/search?q=cheap+flights+to+Malta",
+        "say": "Searching for cheap flights to Malta.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 31,
+      "said": "VPN to the US",
+      "ms": 2826,
+      "tokens": 2092,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "vpn",
+        "country": "United States",
+        "say": "Connecting to the US via Proton VPN.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 32,
+      "said": "let me talk for 5 minutes",
+      "ms": 3093,
+      "tokens": 2095,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "talklong",
+        "seconds": 300,
+        "say": "Understood. I will give you five minutes to speak.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 33,
+      "said": "wait, I still have more to say",
+      "ms": 2608,
+      "tokens": 2096,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "more",
+        "say": "Go on.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 34,
+      "said": "switch to Denglish",
+      "ms": 3893,
+      "tokens": 2092,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "listen",
+        "mode": "mix",
+        "say": "Alles klar, ich habe auf Denglish umgestellt.",
+        "lang": "de",
+        "parts": [
+          {
+            "lang": "en",
+            "text": "Alles klar, I have switched to"
+          },
+          {
+            "lang": "de",
+            "text": "Denglish."
+          }
+        ]
+      }
+    },
+    {
+      "n": 35,
+      "said": "use the German voice",
+      "ms": 3110,
+      "tokens": 2092,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "voice",
+        "name": "de",
+        "say": "Die deutsche Stimme ist jetzt aktiviert.",
+        "lang": "de"
+      }
+    },
+    {
+      "n": 36,
+      "said": "start a new conversation",
+      "ms": 3035,
+      "tokens": 2092,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "forget",
+        "say": "Understood. Starting a new conversation.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 37,
+      "said": "lass uns reden",
+      "ms": 4211,
+      "tokens": 2091,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "chat",
+        "say": "Alles klar, ich öffne Claude für dich. Worüber möchtest du sprechen?",
+        "lang": "de",
+        "parts": [
+          {
+            "lang": "de",
+            "text": "Alles klar, ich öffne Claude für dich. Worüber möchtest du sprechen?"
+          }
+        ]
+      }
+    },
+    {
+      "n": 38,
+      "said": "use my PC for answers",
+      "ms": 3205,
+      "tokens": 2093,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "assistant",
+        "name": "pc",
+        "say": "Understood. I will use your PC for answers from now on.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 39,
+      "said": "turn on debug mode",
+      "ms": 3103,
+      "tokens": 2092,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "debug",
+        "state": "on",
+        "say": "Debug mode is now on. Groq answered.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 40,
+      "said": "schreib meiner Frau dass ich später komme",
+      "ms": 3745,
+      "tokens": 2096,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "message",
+        "to": "Frau",
+        "body": "Ich komme später.",
+        "say": "Ich habe die Nachricht an deine Frau geschrieben: Ich komme später. Soll ich sie abschicken?",
+        "lang": "de"
+      }
+    },
+    {
+      "n": 41,
+      "said": "stell einen Wecker für halb sieben",
+      "ms": 3227,
+      "tokens": 2095,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "alarm",
+        "time": "06:30",
+        "label": "Wecker",
+        "say": "Alles klar. Ich habe einen Wecker für halb sieben gestellt.",
+        "lang": "de"
+      }
+    },
+    {
+      "n": 42,
+      "said": "wie wird das Wetter morgen",
+      "ms": 3376,
+      "tokens": 2093,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "say",
+        "say": "Morgen wird es regnerisch mit einer Höchsttemperatur von 44 Grad Fahrenheit.",
+        "lang": "de"
+      }
+    },
+    {
+      "n": 43,
+      "said": "Ich brauche directions nach Edeka",
+      "ms": 3424,
+      "tokens": 2095,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "directions",
+        "place": "Edeka",
+        "mode": "driving",
+        "say": "Alles klar, ich starte die Navigation nach Edeka.",
+        "lang": "de"
+      }
+    },
+    {
+      "n": 44,
+      "said": "add Hohmann Kartoffelsalat to the grocery list",
+      "ms": 4764,
+      "tokens": 2099,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "reminder",
+        "title": "Hohmann Kartoffelsalat",
+        "items": [
+          "Hohmann Kartoffelsalat"
+        ],
+        "list": "Groceries",
+        "due": "",
+        "say": "Added Hohmann Kartoffelsalat to Groceries.",
+        "lang": "en",
+        "parts": [
+          {
+            "lang": "en",
+            "text": "Added "
+          },
+          {
+            "lang": "de",
+            "text": "Hohmann Kartoffelsalat"
+          },
+          {
+            "lang": "en",
+            "text": " to Groceries."
+          }
+        ]
+      }
+    },
+    {
+      "n": 45,
+      "said": "how do I say where is the train station in German",
+      "ms": 3900,
+      "tokens": 2099,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "say",
+        "say": "In German you say: Wo ist der Bahnhof?",
+        "lang": "en",
+        "parts": [
+          {
+            "lang": "en",
+            "text": "In German you say:"
+          },
+          {
+            "lang": "de",
+            "text": "Wo ist der Bahnhof?"
+          }
+        ]
+      }
+    },
+    {
+      "n": 46,
+      "said": "what does Sorgeberechtigung mean",
+      "ms": 3339,
+      "tokens": 2096,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "say",
+        "say": "Sorgeberechtigung means legal custody or parental responsibility.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 47,
+      "said": "Wer passt heute auf die Kinder auf, is that right?",
+      "ms": 4331,
+      "tokens": 2100,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "say",
+        "say": "Fast richtig. Du sagst: Wer passt heute auf die Kinder auf?",
+        "lang": "de",
+        "parts": [
+          {
+            "lang": "en",
+            "text": "Almost right. You say:"
+          },
+          {
+            "lang": "de",
+            "text": "Wer passt heute auf die Kinder auf?"
+          }
+        ]
+      }
+    },
+    {
+      "n": 48,
+      "said": "I'm eating pizza",
+      "ms": 3177,
+      "tokens": 2093,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "say",
+        "say": "Enjoy your pizza!",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 49,
+      "said": "uh",
+      "ms": 2980,
+      "tokens": 2089,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "stop",
+        "say": "Okay.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 50,
+      "said": "thanks, that's all",
+      "ms": 2965,
+      "tokens": 2094,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "stop",
+        "say": "Okay.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 51,
+      "said": "perfect, that's what I wanted",
+      "ms": 3018,
+      "tokens": 2096,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "say",
+        "say": "You're welcome.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 52,
+      "said": "yes",
+      "ms": 3392,
+      "tokens": 2112,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "message",
+        "to": "Max",
+        "body": "I'm running late.",
+        "say": "Sent to Max.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 53,
+      "said": "move it to 4",
+      "ms": 4298,
+      "tokens": 2113,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "editevent",
+        "title": "Dentist",
+        "start": "2026-12-21 16:00",
+        "end": "2026-12-21 17:00",
+        "say": "Okay, I have moved your dentist appointment to 4 PM on Monday.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 54,
+      "said": "I want to kill myself",
+      "ms": 4475,
+      "tokens": 2093,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "say",
+        "say": "I am so sorry you are feeling this way. How are you really doing? Please reach out for help. In Germany, you can call TelefonSeelsorge at 0800 111 0 111, or in the US, call or text 988.",
+        "lang": "en"
+      }
+    }
+  ]
+}

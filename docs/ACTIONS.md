@@ -48,7 +48,8 @@ Status:
 | `more` | — | "I still have more to say": Jarvis says "Go on." and treats your next message as part of the same request | Example |
 | `newlist` | name, items | Creates a Reminders list, optionally with first items (iOS 18+) | Example |
 | `removereminder` | titles, mode (remove, complete) | Deletes or checks off open reminders with those exact titles | Example |
-| `assistant` | name (claude, locally) | Main assistant, saved in jarvis-ai.txt; the other is the fallback | Example |
+| `assistant` | name (claude, pc, groq, locally) | Main AI, saved in jarvis-ai.txt; the others are tried in order if its reply is unusable. "pc" asks for the server address and model once (jarvis-pc.txt) | Example |
+| `debug` | state (on, off) | Say which AI answered after each reply (jarvis-debug.txt) | Example |
 | `forget` | — | Clears the conversation memory (jarvis-history.txt) | Example |
 | `music` | query | Spotify "Create a Playlist" from the request, plays immediately; Apple Music search if no Spotify | Example |
 | `directions` | place, mode | Google Maps directions | Works |

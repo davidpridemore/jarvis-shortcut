@@ -128,6 +128,10 @@ function TEST_CASES(C) {
     j('63 Photo to list', '"action":"read","source":"camera","list":"Jarvis Test List","question":"Add all the items on this list",' + say('Point the camera at the list.')),
     j('64 Remove reminder', '"action":"removereminder","titles":["First item"],"mode":"remove",' + say('Removed First item.')),
     j('65 Check off reminder', '"action":"removereminder","titles":["Second item"],"mode":"complete",' + say('Checked off Second item.')),
+    j('66 Use my PC (asks for address and model once)', '"action":"assistant","name":"pc",' + say('Okay, your PC answers first now.')),
+    j('67 Use Claude again', '"action":"assistant","name":"claude",' + say('Okay, Claude answers first again.')),
+    j('68 Debug on', '"action":"debug","state":"on",' + say('Debug mode is on.')),
+    j('69 Debug off', '"action":"debug","state":"off",' + say('Debug mode is off.')),
     j('58 Spanish reply', '"action":"say","say":"Hola, ¿en qué te puedo ayudar?","lang":"es"}'),
     j('38 Music', '"action":"music","query":"Amon Amarth",' + say('Playing Amon Amarth.')),
     j('39 Directions', '"action":"directions","place":"Marienplatz, Munich","mode":"walking",' + say('Directions to Marienplatz.')),
@@ -249,6 +253,25 @@ act('is.workflow.actions.setvariable', { WFInput: attach(out(k2U, 'Provided Inpu
 ifEnd(gK1);
 ifEnd(gK0);
 
+// your own model (Ollama, LM Studio or any OpenAI-compatible server), saved by "use my PC" in jarvis-pc.txt:
+//   url: https://my-pc.my-tailnet.ts.net/v1/chat/completions
+//   model: gemma4:26b
+//   key: (optional)
+//   prompt: full (optional: the full prompt instead of the short one)
+const pcU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-pc.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: pcU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(pcU, 'File'))), WFVariableName: 'PcCfg' });
+const pcField = (name, varName) => {
+  const m = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?im)(?<=^' + name + ':[ \\t]{0,9})\\S+', text: tok(text(variable('PcCfg'))), WFMatchTextCaseSensitive: false, UUID: m });
+  const fi = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(m, 'Matches')), WFItemSpecifier: 'First Item', UUID: fi });
+  // the match itself, not Text: an empty Text would count as "has a value"
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(fi, 'Item from List')), WFVariableName: varName });
+};
+pcField('url', 'PcUrl'); pcField('model', 'PcModel'); pcField('key', 'PcKey'); pcField('prompt', 'PcPrompt');
+
+// debug: "on" = say which AI answered after each reply (jarvis-debug.txt)
+const dbU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-debug.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: dbU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(dbU, 'File'))), WFVariableName: 'Debug' });
+
 // Inside the main Repeat loop, a nested Repeat with Each names its item "Repeat Item 2" ("Repeat Item" would be the last item of an earlier loop).
 // ---------- LOOP ----------
 const loopG = U();
@@ -289,7 +312,9 @@ if (TEST) {
       fileItem('file', out(recU, 'Recorded Audio')),
       textItem('model', 'whisper-large-v3'),
       // no Spanish in the hint: it made Whisper write German as Spanish ("¿Quién ha…" for "Wer hat…")
-      textItem('prompt', 'Mixed English and German. Ich brauche directions nach Edeka.'),
+      // the hint must never read like a request: on silence Whisper sometimes repeats it word for word
+      // (the old hint "Ich brauche directions nach Edeka" started navigation by itself)
+      textItem('prompt', 'Mixed English and German speech.'),
       // verbose_json adds no_speech_prob per segment, so silence can be told apart from Whisper's made-up sentences
       textItem('response_format', 'verbose_json'),
       textItem('temperature', '0'),
@@ -307,6 +332,11 @@ if (TEST) {
   act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'Silent' });
   ifEnd(gNoSp);
   ifEnd(gSeg);
+  // Whisper repeating its hint (current or old) also means silence
+  const echoU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*(mixed english and german|mixed english, german|[ie]ch brauche directions nach edeka)', text: tok(text(out(gtU, 'Dictionary Value'))), WFMatchTextCaseSensitive: false, UUID: echoU });
+  const gEcho = ifStart(out(echoU, 'Matches'), HAS_VALUE);
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'Silent' });
+  ifEnd(gEcho);
   const gSil = ifStart(text(variable('Silent')), IS, 'yes');
   act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Heard' });
   ifElse(gSil);
@@ -355,7 +385,11 @@ if (TEST) {
   act('is.workflow.actions.setvariable', { WFInput: attach(DICTATED), WFVariableName: 'Reply' });
 } else {
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Reply' });
-// main assistant from jarvis-ai.txt ("claude" default, or "locally"); the other one is the fallback
+act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Brain' });
+// the short prompt (src/prompt.lite.txt) for small or rate-limited models: Groq's free tier, Locally AI, a PC model with "prompt: lite"
+const LITE = fs.readFileSync(path.join(__dirname, 'prompt.lite.txt'), 'utf8').replace(/\r\n/g, '\n').trimEnd();
+const promptLiteT = text(...LITE.split(/\[(\w+)\]/).map((p, i) => (i % 2 ? vars[p] || (() => { throw new Error('unknown var ' + p); })() : p)));
+
 const askClaude = () => {
   // Claude only when it's installed and the phone is online (no external IP = offline; asking Claude offline would stop the shortcut)
   const ipU = U(); act('is.workflow.actions.getipaddress', { WFIPAddressSourceOption: 'External', WFIPAddressTypeOption: 'IPv4', UUID: ipU });
@@ -368,6 +402,7 @@ const askClaude = () => {
     UUID: claudeU, ShowWhenRun: false,
   });
   act('is.workflow.actions.setvariable', { WFInput: attach(out(claudeU, 'Ask Claude')), WFVariableName: 'Reply' });
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('Claude')), WFVariableName: 'Brain' });
   ifEnd(gCl);
   ifEnd(gOn);
 };
@@ -380,25 +415,72 @@ const askLocally = () => {
     model: { title: { key: 'Ternary Bonsai (8B)' }, subtitle: { key: 'Ternary Bonsai (8B)' }, identifier: 'prism-ml/Ternary-Bonsai-8B-mlx-2bit' },
     systemPrompt: '',
     UUID: locU,
-    prompt: tok(promptT),
+    prompt: tok(promptLiteT),
   });
   act('is.workflow.actions.setvariable', { WFInput: attach(out(locU, 'Ask Locally AI')), WFVariableName: 'Reply' });
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('Locally AI')), WFVariableName: 'Brain' });
   ifEnd(gLo);
 };
-const gMainLo = ifStart(text(variable('AI')), IS, 'locally');
-askLocally();
-ifElse(gMainLo);
-askClaude();
-ifEnd(gMainLo);
-// fallback: no usable JSON from the main assistant (offline, not installed, or bad reply) -> the other one
-const chkU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(variable('Reply')), UUID: chkU });
-const gFb = ifStart(out(chkU, 'Dictionary', key('action')), NO_VALUE);
-const gFbLo = ifStart(text(variable('AI')), IS, 'locally');
-askClaude();
-ifElse(gFbLo);
-askLocally();
-ifEnd(gFbLo);
-ifEnd(gFb);
+// any OpenAI-compatible chat API (Groq, Ollama, LM Studio, OpenRouter...): the prompt goes in a JSON body written as text,
+// so backslashes, quotes, line breaks and control characters are escaped first
+const jsonEsc = (t) => {
+  let cur = t;
+  for (const [find, repl] of [['\\\\', '\\\\\\\\'], ['"', '\\\\"'], ['\\r?\\n', '\\\\n'], ['[\\x00-\\x1F]', ' ']]) {
+    const u = U(); act('is.workflow.actions.text.replace', { WFInput: tok(cur), WFReplaceTextFind: find, WFReplaceTextReplace: repl, WFReplaceTextRegularExpression: true, UUID: u });
+    cur = out(u, 'Updated Text');
+  }
+  return cur;
+};
+const askAPI = (brain, urlT, modelT, keyT, prompt) => {
+  const body = text('{"model":"', modelT, '","messages":[{"role":"user","content":"', jsonEsc(prompt), '"}],"temperature":0,"stream":false,"response_format":{"type":"json_object"}}');
+  const rU = U(); act('is.workflow.actions.downloadurl', {
+    WFURL: tok(urlT), WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(body),
+    WFHTTPHeaders: dictField([['Content-Type', tok('application/json')], ['Authorization', tok(text('Bearer ', keyT))]]),
+    ShowWhenRun: false, UUID: rU });
+  const chU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(rU, 'Contents of URL')), WFDictionaryKey: 'choices', WFGetDictionaryValueType: 'Value', UUID: chU });
+  const c1U = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(chU, 'Dictionary Value')), WFItemSpecifier: 'First Item', UUID: c1U });
+  const msU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(c1U, 'Item from List')), WFDictionaryKey: 'message', WFGetDictionaryValueType: 'Value', UUID: msU });
+  const ctU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(msU, 'Dictionary Value')), WFDictionaryKey: 'content', WFGetDictionaryValueType: 'Value', UUID: ctU });
+  // keep only the JSON object (some models wrap it in thinking or code fences)
+  const jU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?s)\\{.*\\}', text: tok(text(out(ctU, 'Dictionary Value'))), WFMatchTextCaseSensitive: false, UUID: jU });
+  const gJ = ifStart(out(jU, 'Matches'), HAS_VALUE);
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(out(jU, 'Matches'))), WFVariableName: 'Reply' });
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(brain)), WFVariableName: 'Brain' });
+  ifEnd(gJ);
+};
+const GROQ_MODEL = 'qwen/qwen3.8-27b';
+const askGroq = () => {
+  const gG = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
+  const gK = ifStart(variable('GroqKey'), HAS_VALUE);
+  askAPI('Groq (' + GROQ_MODEL + ')', text('https://api.groq.com/openai/v1/chat/completions'), text(GROQ_MODEL), variable('GroqKey'), promptLiteT);
+  ifEnd(gK);
+  ifEnd(gG);
+};
+const askPC = () => {
+  const gU = ifStart(variable('PcUrl'), HAS_VALUE);
+  // the short prompt by default (gemma4:26b: 51/52 with it, 48/52 with the full one); "prompt: full" in jarvis-pc.txt for the full prompt
+  const gLite = ifStart(text(variable('PcPrompt')), IS, 'full');
+  askAPI('PC', variable('PcUrl'), variable('PcModel'), variable('PcKey'), promptT);
+  ifElse(gLite);
+  askAPI('PC', variable('PcUrl'), variable('PcModel'), variable('PcKey'), promptLiteT);
+  ifEnd(gLite);
+  ifEnd(gU);
+};
+// Try the main AI (jarvis-ai.txt: claude, pc, groq or locally), then the others in this order, until one returns usable JSON.
+// A failed answer moves on silently. Note: an AI that errors (PC switched off, Claude out of messages) stops the shortcut,
+// because Shortcuts can't catch errors; say "use Claude" / "use my PC" to change the main AI.
+const tailU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text('\nclaude\ngroq\npc\nlocally')), WFReplaceTextFind: tok('\\n', variable('AI'), '(?=\\n|$)'), WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: tailU });
+const orderU = U(); act('is.workflow.actions.text.split', { text: tok(text(variable('AI'), out(tailU, 'Updated Text'))), WFTextSeparator: 'New Lines', UUID: orderU });
+const brainG = eachStart(out(orderU, 'Split Text'));
+const okU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(variable('Reply')), UUID: okU });
+const gNeed = ifStart(out(okU, 'Dictionary', key('action')), NO_VALUE);
+const BR = () => text(variable('Repeat Item 2'));
+let gb = ifStart(BR(), IS, 'claude'); askClaude(); ifEnd(gb);
+gb = ifStart(BR(), IS, 'groq'); askGroq(); ifEnd(gb);
+gb = ifStart(BR(), IS, 'pc'); askPC(); ifEnd(gb);
+gb = ifStart(BR(), IS, 'locally'); askLocally(); ifEnd(gb);
+ifEnd(gNeed);
+eachEnd(brainG);
 }
 const dictU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(variable('Reply')), UUID: dictU });
 const D = k => out(dictU, 'Dictionary', key(k));
@@ -407,7 +489,7 @@ const SAY = text(D('say'));
 const LANG = text(D('lang'));
 
 // log every turn to jarvis-log.txt (Shortcuts folder) so problems talking to Jarvis can be reviewed later
-if (!TEST) act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-log.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | listen ', variable('Listen'), ' | voice ', variable('Voice'), ' | ai ', variable('AI'), '\nHeard: ', DICTATED, '\nReply: ', variable('Reply'), '\n')) });
+if (!TEST) act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-log.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | listen ', variable('Listen'), ' | voice ', variable('Voice'), ' | ai ', variable('AI'), ' | answered ', variable('Brain'), '\nHeard: ', DICTATED, '\nReply: ', variable('Reply'), '\n')) });
 
 // a plain-text (non-JSON) reply from the local model: just read it out
 g = ifStart(D('action'), NO_VALUE);
@@ -438,6 +520,14 @@ ifElse(gPt);
 speakLang(SAY, LANG);
 ifEnd(gPt);
 ifEnd(g);
+// debug mode ("debug on"): name the AI that answered
+if (!TEST) {
+  const gDbg = ifStart(text(variable('Debug')), IS, 'on');
+  const gBr = ifStart(variable('Brain'), HAS_VALUE);
+  speak(text('Answered by ', variable('Brain'), '.'), 'en-US', 'com.apple.siri.natural.simone');
+  ifEnd(gBr);
+  ifEnd(gDbg);
+}
 const gMx = ifStart(text(variable('Listen')), IS, 'mix');
 ifElse(gMx);
 const gLc = ifStart(D('lang'), HAS_VALUE);
@@ -975,11 +1065,27 @@ act('is.workflow.actions.documentpicker.save', { WFInput: attach(lmT), WFAskWher
 ifEnd(gLm);
 ifEnd(g);
 
-// assistant: switch the main assistant ("claude" or "locally")
+// assistant: switch the main AI ("claude", "pc", "groq" or "locally"); "pc" asks for its address and model the first time
 g = ifStart(ACTION, IS, 'assistant');
 const asT = text(D('name'));
+const gAsPc = ifStart(asT, IS, 'pc');
+const gNoPc = ifStart(variable('PcUrl'), NO_VALUE);
+const puU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'Address of your model server (OpenAI-compatible chat URL, e.g. Ollama through Tailscale)', WFAskActionDefaultAnswer: 'https://YOUR-PC.YOUR-TAILNET.ts.net/v1/chat/completions', WFInputType: 'Text', UUID: puU });
+const pmU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'Model name', WFAskActionDefaultAnswer: 'gemma4:26b', WFInputType: 'Text', UUID: pmU });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(text('url: ', out(puU, 'Provided Input'), '\nmodel: ', out(pmU, 'Provided Input'), '\n')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-pc.txt' });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(puU, 'Provided Input')), WFVariableName: 'PcUrl' });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(pmU, 'Provided Input')), WFVariableName: 'PcModel' });
+ifEnd(gNoPc);
+ifEnd(gAsPc);
 act('is.workflow.actions.setvariable', { WFInput: attach(asT), WFVariableName: 'AI' });
 act('is.workflow.actions.documentpicker.save', { WFInput: attach(asT), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-ai.txt' });
+ifEnd(g);
+
+// debug: "on" = say which AI answered after each reply
+g = ifStart(ACTION, IS, 'debug');
+const dbT = text(D('state'));
+act('is.workflow.actions.setvariable', { WFInput: attach(dbT), WFVariableName: 'Debug' });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(dbT), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-debug.txt' });
 ifEnd(g);
 
 // newlist: create a Reminders list (Reminders' own Create List action, iOS 18+), optionally with first items

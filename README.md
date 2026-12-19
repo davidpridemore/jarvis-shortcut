@@ -30,6 +30,7 @@ The shortcut is generated from code (`src/build.js`), so it can be built and sig
 | Phone settings | Flashlight, volume, brightness, Do Not Disturb, Wi-Fi, Bluetooth, Low Power Mode, battery level |
 | Camera & screen | "What is this?" (Claude camera), "Read this sign", "Translate this menu", "Summarize my screen" |
 | Apps & web | "Open Instagram", "Search the web for…" |
+| Your own AI | "Use my PC" (your own model, e.g. Ollama), "Use Groq", "Debug mode on" ([details](#bring-your-own-model)) |
 
 It understands English, German and Spanish, including mixed speech like Denglish or Spanglish
 and garbled dictation (see [Voices and Spanish](#voices-and-spanish)).
@@ -63,22 +64,87 @@ and garbled dictation (see [Voices and Spanish](#voices-and-spanish)).
 
 ## Which AI answers, and app fallbacks
 
-Say **"use Locally"** to make on-device Locally AI (Ternary Bonsai 8B) the main assistant, so requests stop creating chats in the Claude app; Claude then only answers when Locally fails. Say **"use Claude"** to switch back. The choice is saved in `jarvis-ai.txt`.
+Jarvis can mix several AIs. One answers first, and if its reply is missing or not usable, the next one
+gets the same request, silently:
+
+| Say | Main AI | Prompt |
+|---|---|---|
+| **"use Claude"** (default) | Claude, through the Claude app's "Ask Claude" action (your Claude subscription) | full |
+| **"use my PC"** | your own model: Ollama, LM Studio or any OpenAI-compatible server ([setup](#bring-your-own-model)) | short |
+| **"use Groq"** | Qwen3.8 27B on Groq's free tier (needs the Groq key from setup) | short |
+| **"use Locally"** | Locally AI on the phone (Ternary Bonsai 8B), works offline | short |
+
+After the main AI, Jarvis tries the others in this order: Claude, Groq, your PC, Locally AI, skipping any
+that aren't set up. The choice is saved in `jarvis-ai.txt`. Say **"debug mode on"** to hear which AI
+answered after each reply ("debug off" to stop); every turn is also logged in `jarvis-log.txt`.
+
+One limit: Shortcuts can't catch errors. A reply that is empty or not valid JSON moves on to the next AI,
+but an AI that fails outright (your PC is switched off, Claude is out of messages) stops the shortcut with
+an error. Then switch with "use Claude" or "use my PC". "Offline" is detected by asking for the phone's
+external IP address before calling Claude, so without internet Jarvis goes straight to Locally AI.
 
 Shortcuts can't detect installed apps by itself, so Jarvis uses your setup answer:
 
 | Situation | What happens |
 |---|---|
-| Online and Claude installed | Claude answers |
-| Offline (no internet), or Claude not installed | Locally AI answers on the device, if installed |
-| Claude's reply is empty or not valid JSON | Locally AI tries the same request, if installed |
-| Neither available | Jarvis says it can't reach an assistant |
 | No WhatsApp / Signal | Claude is told and uses Messages instead |
 | No Spotify | Music opens Apple Music search |
 | No Google Maps | Directions, map search and "find my car" use Apple Maps |
+| No AI reachable | Jarvis says it can't reach an assistant |
 
-"Offline" is detected by asking for the phone's external IP address before calling Claude,
-because a failed "Ask Claude" step would stop the whole shortcut.
+## Bring your own model
+
+Claude stays the smartest option, but your own model is free, private and has no usage limits. Jarvis
+talks to any OpenAI-compatible chat API (`/v1/chat/completions`): Ollama, LM Studio, llama.cpp, vLLM,
+OpenRouter, Groq and others. Small models get `src/prompt.lite.txt`, a short version of the prompt
+(about 1,800 tokens instead of 7,000) tuned with the benchmark below.
+
+**Your PC with Ollama, reachable from anywhere through Tailscale (both free):**
+
+1. Install [Ollama](https://ollama.com) and pull a model: `ollama pull gemma4:26b` (needs about 16 GB of
+   graphics memory; see the benchmark for smaller options).
+2. Set these Windows user environment variables (Settings → System → About → Advanced system settings →
+   Environment Variables), then quit and restart Ollama from the tray:
+   - `OLLAMA_HOST` = `0.0.0.0` (accept connections from your phone, not only from the PC itself)
+   - `OLLAMA_CONTEXT_LENGTH` = `16384` (the default 4096 cuts off Jarvis's prompt)
+   - `OLLAMA_KEEP_ALIVE` = `30m` (keeps the model loaded; the first request after unloading takes ~45 s)
+   Allow Ollama through Windows Firewall when asked.
+3. Install [Tailscale](https://tailscale.com) on the PC and the iPhone and sign in with the same account.
+   Your PC gets a private name like `my-pc` that only your devices can reach; nothing is exposed to the internet.
+4. On the phone, say **"use my PC"**. The first time, Jarvis asks for the address and the model:
+   `http://my-pc:11434/v1/chat/completions` and `gemma4:26b`. They're saved in `jarvis-pc.txt`.
+
+`jarvis-pc.txt` can also hold `key: …` for a hosted API that needs one, and `prompt: full` to send the
+full prompt instead of the short one:
+
+```
+url: http://my-pc:11434/v1/chat/completions
+model: gemma4:26b
+```
+
+### Benchmark: how well does a model run Jarvis?
+
+`tools/bench/bench.js` sends Jarvis's real prompt with 54 test requests (`tools/bench/cases.js`: everyday
+commands, German and mixed speech, follow-ups, stop words, a crisis check) to a model and checks each JSON
+reply: the right action, the right fields, the right language and mixed-language parts. The calendar,
+reminders and weather are made up, so results can be shared.
+
+```
+node tools/bench/bench.js --url http://127.0.0.1:11434/api/chat --model gemma4:26b --prompt src/prompt.lite.txt
+GROQ_API_KEY=... node tools/bench/bench.js --url https://api.groq.com/openai/v1/chat/completions --model qwen/qwen3.8-27b --key-env GROQ_API_KEY --prompt src/prompt.lite.txt --delay 7000
+```
+
+Results on an AMD Radeon RX 9070 XT (16 GB) with Ollama, December 2026:
+
+| Model | Prompt | Passed | Right action | Avg time per reply |
+|---|---|---|---|---|
+| gemma4:26b | short | 53/54 | 54/54 | 3.3 s |
+| gemma4:26b | full | 48/54 | 52/54 | 7.9 s |
+| qwen3-coder:30b | full | 38/54 | 44/54 | 9.4 s |
+| qwen3-coder:30b | short | 37/54 | 44/54 | 4.2 s |
+
+Claude isn't in the table: the Claude app's Shortcuts action has no API to benchmark against. Results for
+more models are welcome as pull requests (`tools/bench/results/`).
 
 ## Test every action on your phone: Jarvis Test
 
@@ -172,6 +238,8 @@ secrets out of the prompt.
 ```
 src/build.js        generates the shortcut (actions, branches, validation, XML plist)
 src/prompt.txt      instructions sent to Claude (public template)
+src/prompt.lite.txt short version of the prompt for small or rate-limited models
+tools/bench/        benchmark: how well a model runs Jarvis (cases, script, results)
 tools/sign.js       signs a plist through the Cherri Playground
 tools/bplist.js     decodes binary plists, for studying shortcuts others share
 docs/ACTIONS.md     every action, its keys and status
