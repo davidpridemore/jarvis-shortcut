@@ -32,7 +32,8 @@ if [[ -f "$stamp" && "$tagdate" -lt "$(cat "$stamp")" ]]; then
   echo "the machines tag is older than the one in use, nothing changed"; exit 1
 fi
 git -C "$src" -c advice.detachedHead=false checkout --quiet --force --detach 'refs/tags/machines^{commit}'
-git -C "$src" clean --quiet -fdxfrom="$src/tools/machines/linux"
+git -C "$src" clean --quiet -fdx
+from="$src/tools/machines/linux"
 [[ -f "$from/run.sh" && -d "$from/commands" ]] || { echo "unexpected repo layout, nothing changed"; exit 1; }
 
 cp "$from/run.sh" "$from/jellyfin.py" "$from/status.py" "$from/update.sh" "$dest/"
