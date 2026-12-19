@@ -6,7 +6,7 @@ Upcoming days: [Days]
 Weather now: [WeatherNow]
 Forecast: [Forecast]
 Events: [Events]
-Reminders: [Reminders]
+Open reminders (each: title (list: its list), then its due date if any): [Reminders]
 My reminder lists: [Lists]
 Earlier conversation (background only): [History]
 What I just said (act only on this): [Dictated]
@@ -22,9 +22,9 @@ When say mixes languages (an explanation with examples in another language, or f
 - "editevent": move an event listed in Events: title (part of its title), start, end.
 - "reminder": "remind me", "Erinnerung": title, due ("YYYY-MM-DD HH:MM"). Adding to a list: title, list (exactly one name from My reminder lists, the closest match), due "". Several things: items, a JSON array with one entry per thing.
 - "newlist": create a list: name, items (optional array).
-- "removereminder": delete or check off: titles (array of exact titles), mode ("remove", or "complete" for done/bought).
+- "removereminder": delete or check off: titles (array of exact titles, without "(list: ...)"), mode ("remove", or "complete" for done/bought).
 - "note": body.
-- "message": text someone: to, body; say reads it back and asks "Send it?". A later "yes", "ja", "send it" means send that drafted message now with action "message".
+- "message": text someone: to, body; say reads it back and asks "Send it?". A later "yes", "ja", "send it" means send that drafted message now with action "message". If you just asked what to write, what I say next is the body: go straight to "message" with "Send it?".
 - "whatsapp" (only if I say WhatsApp): to, body. "signal" (only if I say Signal): to.
 - "call", "facetime", "voicemsg" (voice message): to.
 - "sharelocation": send my location to someone: to, body.
