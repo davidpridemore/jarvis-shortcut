@@ -18,8 +18,17 @@ icacls $dest /inheritance:r /grant "${admins}:(OI)(CI)F" "${system}:(OI)(CI)F" "
 "Scripts copied to $dest"
 
 # 2. OpenSSH Server, started with Windows
-$cap = Get-WindowsCapability -Online | Where-Object Name -like 'OpenSSH.Server*' | Select-Object -First 1
-if ($cap.State -ne 'Installed') { 'Installing OpenSSH Server...'; Add-WindowsCapability -Online -Name $cap.Name | Out-Null }
+if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
+  'Installing OpenSSH Server...'
+  $cap = Get-WindowsCapability -Online | Where-Object Name -like 'OpenSSH.Server*' | Select-Object -First 1
+  try { Add-WindowsCapability -Online -Name $cap.Name | Out-Null }
+  catch {
+    # Insider builds and some PCs can't download the Windows feature: use Microsoft's own installer instead
+    'Windows could not add it, installing it with winget instead...'
+    winget install --id Microsoft.OpenSSH.Preview --exact --source winget --accept-package-agreements --accept-source-agreements --silent
+    if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) { throw 'OpenSSH Server did not install.' }
+  }
+}
 Set-Service sshd -StartupType Automatic
 Start-Service sshd
 
