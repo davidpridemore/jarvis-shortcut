@@ -13,9 +13,9 @@ dest="$HOME/jarvis"
 
 # 1. the scripts
 mkdir -p "$dest/commands"
-cp "$src/run.sh" "$src/jellyfin.py" "$dest/"
+cp "$src/run.sh" "$src/jellyfin.py" "$src/status.py" "$dest/"
 cp "$src"/commands/* "$dest/commands/"
-chmod 755 "$dest/run.sh" "$dest/jellyfin.py" "$dest"/commands/*
+chmod 755 "$dest/run.sh" "$dest/jellyfin.py" "$dest/status.py" "$dest"/commands/*
 echo "Scripts copied to $dest"
 
 # 2. the key: it may only run run.sh, nothing else (no shell, no forwarding)
