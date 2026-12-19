@@ -1420,17 +1420,20 @@ const fzRU = U(); act('is.workflow.actions.downloadurl', {
   WFHTTPHeaders: dictField([['Content-Type', tok('text/xml; charset="utf-8"')], ['SOAPACTION', tok('"urn:dslforum-org:service:Hosts:1#X_AVM-DE_WakeOnLANByMACAddress"')]]),
   ShowWhenRun: false, UUID: fzRU });
 const fzResT = text(out(fzRU, 'Contents of URL'));
-const gOk = ifStart(fzResT, CONTAINS, 'WakeOnLANByMACAddressResponse');
-const fzOkT = text('Waking ', D('value'), '.');
-speak(fzOkT, 'en-US', 'com.apple.siri.natural.simone');
-act('is.workflow.actions.setvariable', { WFInput: attach(fzOkT), WFVariableName: 'Said' });
-ifElse(gOk);
+// success unless the box sent a SOAP fault or refused the login: Shortcuts may hand back the answer as a file
+// (its text is then just "hosts"), so don't look for the success element
+const fzFailU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)errorCode|Fault>|Unauthorized|Forbidden', text: tok(fzResT), WFMatchTextCaseSensitive: false, UUID: fzFailU });
+const gOk = ifStart(out(fzFailU, 'Matches'), HAS_VALUE);
 // the box's own error (errorDescription in its SOAP fault), else the start of what it sent
 const fzErU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?<=<errorDescription>)[^<]+|(?<=<title>)[^<]+|^[\\s\\S]{1,120}', text: tok(fzResT), WFMatchTextCaseSensitive: false, UUID: fzErU });
 const fzErFU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(fzErU, 'Matches')), WFItemSpecifier: 'First Item', UUID: fzErFU });
 const fzBadT = text("The FRITZ!Box didn't wake ", D('value'), '. It said: ', out(fzErFU, 'Item from List'));
 speak(fzBadT, 'en-US', 'com.apple.siri.natural.simone');
 act('is.workflow.actions.setvariable', { WFInput: attach(fzBadT), WFVariableName: 'Said' });
+ifElse(gOk);
+const fzOkT = text('Waking ', D('value'), '.');
+speak(fzOkT, 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(fzOkT), WFVariableName: 'Said' });
 ifEnd(gOk);
 ifElse(gFz);
 // the login after "name:", or else a login whose host is that name (the AI may say "media-box" for the line "linux: you@media-box")
