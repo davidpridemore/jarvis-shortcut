@@ -186,12 +186,13 @@ g = eachStart(out(evU, 'Calendar Events'));
 text(variable('Repeat Item', prop('Title')), ' at ', variable('Repeat Item', prop('Start Date')));
 const EVENTS = eachEnd(g);
 
+// open reminders with their list, so "what's on my grocery list?" can be answered (60: enough for a few lists, short enough for the prompt)
 const remU = U(); act('is.workflow.actions.filter.reminders', {
-  WFContentItemLimitEnabled: true, WFContentItemSortProperty: 'Due Date', UUID: remU, WFContentItemSortOrder: 'Ascending', WFContentItemLimitNumber: 20,
+  WFContentItemLimitEnabled: true, WFContentItemSortProperty: 'Due Date', UUID: remU, WFContentItemSortOrder: 'Ascending', WFContentItemLimitNumber: 60,
   WFContentItemFilter: { Value: { WFActionParameterFilterTemplates: [{ Operator: 4, Values: { Bool: false }, Removable: true, Property: 'Is Completed' }], WFActionParameterFilterPrefix: 1, WFContentPredicateBoundedDate: false }, WFSerializationType: 'WFContentPredicateTableTemplate' },
 });
 g = eachStart(out(remU, 'Reminders'));
-const rmT = text(variable('Repeat Item', prop('Title')), ' due ', variable('Repeat Item', prop('Due Date')));
+const rmT = text(variable('Repeat Item', prop('Title')), ' (list: ', variable('Repeat Item', prop('List')), ') due ', variable('Repeat Item', prop('Due Date')));
 act('is.workflow.actions.text.replace', { WFInput: tok(rmT), WFReplaceTextFind: '\\s+due\\s*$', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: U() });
 const REMINDERS = eachEnd(g);
 
