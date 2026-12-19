@@ -1,11 +1,21 @@
 // Builds the Jarvis voice-assistant shortcut as an unsigned XML plist.
 // Usage: node src/build.js [out.plist]   (default: build/Jarvis.plist)
 // Uses src/prompt.local.txt if it exists (your personal, untracked prompt), else src/prompt.txt.
+// With src/sync.local.txt, the phone fetches newer prompts and builds from your server (tools/server, tools/publish.js).
 const fs = require('fs');
 const path = require('path');
 const TEST = process.argv.includes('--test');   // builds "Jarvis Test": pick canned commands instead of speaking
 const SHORTCUT_NAME = TEST ? 'Jarvis Test' : 'Jarvis';
 const crypto = require('crypto');
+const { PROMPT_VARS, checkPromptVars, promptFileName } = require('./prompt-vars');
+// Where Jarvis gets its prompt and the update check (tools/server): the address goes in src/sync.local.txt
+// (gitignored), e.g. http://100.x.y.z:8765/jarvis.json. Without that file, Jarvis uses its built-in prompt only.
+const syncFile = path.join(__dirname, 'sync.local.txt');
+const SYNC_URL = fs.existsSync(syncFile) ? fs.readFileSync(syncFile, 'utf8').trim() : '';
+if (SYNC_URL && !/^https?:\/\/\S+$/.test(SYNC_URL)) throw new Error('src/sync.local.txt should hold one http(s) address');
+// This build's id: a hash of the code (not the prompts), so rebuilding with only a new prompt doesn't ask the phone to reinstall.
+const BUILD = crypto.createHash('sha256').update(['build.js', 'prompt-vars.js'].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\r\n/g, '\n')).join('\n')).digest('hex').slice(0, 10);
+console.log('build: ' + BUILD + (SYNC_URL ? ', prompt and updates from ' + SYNC_URL : ', no sync server (src/sync.local.txt)'));
 const U = () => crypto.randomUUID().toUpperCase();
 const OBJ = '￼';
 
@@ -284,6 +294,84 @@ const mnU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(mdU,
 const mn2U = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(mnU, 'Updated Text')), WFReplaceTextFind: '\\s*\\n\\s*(?=\\S)', WFReplaceTextReplace: '; ', WFReplaceTextRegularExpression: true, UUID: mn2U });
 act('is.workflow.actions.setvariable', { WFInput: attach(out(mn2U, 'Updated Text')), WFVariableName: 'Machines' });
 
+// ---------- PROMPT FROM YOUR SERVER + UPDATE CHECK ----------
+// The prompts are templates: [Today], [Dictated]... are filled in on the phone each turn (see fillPrompt in the loop),
+// so a newer prompt can come from your server without rebuilding. Order: built-in copy < saved copy < fresh copy.
+const readSrc = f => fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\r\n/g, '\n').trimEnd();
+const promptFile = promptFileName(__dirname);
+console.log('prompt: src/' + promptFile);
+const PROMPT = readSrc(promptFile);
+const LITE = readSrc('prompt.lite.txt');
+checkPromptVars(PROMPT, promptFile); checkPromptVars(LITE, 'prompt.lite.txt');
+act('is.workflow.actions.setvariable', { WFInput: attach(text(PROMPT)), WFVariableName: 'PromptTpl' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(LITE)), WFVariableName: 'LiteTpl' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text('built in')), WFVariableName: 'PromptFrom' });
+// take prompt/lite from a jarvis.json dictionary (a missing "lite" keeps the one we have)
+const usePrompts = (dictOut, from) => {
+  const gPr = ifStart(dictOut('prompt'), HAS_VALUE);
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(dictOut('prompt'))), WFVariableName: 'PromptTpl' });
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(from)), WFVariableName: 'PromptFrom' });
+  ifEnd(gPr);
+  const gLi = ifStart(dictOut('lite'), HAS_VALUE);
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(dictOut('lite'))), WFVariableName: 'LiteTpl' });
+  ifEnd(gLi);
+};
+if (!TEST && SYNC_URL) {
+  // the copy saved by the last successful fetch
+  const scU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-sync.json', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: scU });
+  const gSc = ifStart(out(scU, 'File'), HAS_VALUE);
+  const scdU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(out(scU, 'File')), UUID: scdU });
+  usePrompts(k => out(scdU, 'Dictionary', key(k)), 'saved copy');
+  ifEnd(gSc);
+
+  // Shortcuts can't catch a failed download: if the server can't be reached, iOS stops the shortcut with an error.
+  // So "pending" is saved before the download and "ok" after it. Finding "pending" means the last try stopped:
+  // this run skips the download and uses the saved copy, and the next run tries again.
+  const stU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-sync-state.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: stU });
+  const saveState = s => act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(s)), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-sync-state.txt' });
+  const gPend = ifStart(text(out(stU, 'File')), IS, 'pending');
+  saveState('skipped');
+  act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-log.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | prompt: the last download from ', SYNC_URL, " didn't finish, using the saved copy\n")) });
+  ifElse(gPend);
+  // offline (no external IP): don't try, the saved copy is used
+  const sipU = U(); act('is.workflow.actions.getipaddress', { WFIPAddressSourceOption: 'External', WFIPAddressTypeOption: 'IPv4', UUID: sipU });
+  const gSOn = ifStart(out(sipU, 'Current IP Address'), HAS_VALUE);
+  saveState('pending');
+  const syU = U(); act('is.workflow.actions.downloadurl', { WFURL: SYNC_URL, WFHTTPMethod: 'GET', ShowWhenRun: false, UUID: syU });
+  saveState('ok');
+  const sydU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(out(syU, 'Contents of URL')), UUID: sydU });
+  const SY = k => out(sydU, 'Dictionary', key(k));
+  const gSyOk = ifStart(SY('prompt'), HAS_VALUE);
+  act('is.workflow.actions.documentpicker.save', { WFInput: attach(out(syU, 'Contents of URL')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-sync.json' });
+  usePrompts(SY, 'server');
+
+  // a new build of this shortcut: offer it once a day ("Later" waits until tomorrow)
+  const gNew = ifStart(SY('build'), HAS_VALUE);
+  const gSame = ifStart(text(SY('build')), IS, BUILD);
+  ifElse(gSame);
+  const ymdU = U(); act('is.workflow.actions.format.date', { WFDateFormatStyle: 'Custom', WFDateFormat: 'yyyy-MM-dd', UUID: ymdU, WFDate: tok(NOW) });
+  const skipKey = text(SY('build'), ' ', out(ymdU, 'Formatted Date'));
+  const skU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-update-skip.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: skU });
+  const skmU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: tok('^\\s*', skipKey, '\\s*$'), text: tok(text(out(skU, 'File'))), WFMatchTextCaseSensitive: false, UUID: skmU });
+  const gAsk = ifStart(out(skmU, 'Matches'), NO_VALUE);
+  speak('A new version of Jarvis is ready.', 'en-US', 'com.apple.siri.natural.simone');
+  const upLU = U(); act('is.workflow.actions.list', { WFItems: ['Install it now', 'Later'], UUID: upLU });
+  const upCU = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(out(upLU, 'List')), WFChooseFromListActionPrompt: 'A new version of Jarvis is ready', UUID: upCU });
+  const gInst = ifStart(text(out(upCU, 'Chosen Item')), IS, 'Install it now');
+  // Safari downloads the signed .shortcut; open it and choose Replace to keep your Jarvis settings files
+  act('is.workflow.actions.openurl', { WFInput: tok(text(SY('shortcut'))) });
+  act('is.workflow.actions.exit', {});
+  ifElse(gInst);
+  act('is.workflow.actions.documentpicker.save', { WFInput: attach(skipKey), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-update-skip.txt' });
+  ifEnd(gInst);
+  ifEnd(gAsk);
+  ifEnd(gSame);
+  ifEnd(gNew);
+  ifEnd(gSyOk);
+  ifEnd(gSOn);
+  ifEnd(gPend);
+}
+
 // Inside the main Repeat loop, a nested Repeat with Each names its item "Repeat Item 2" ("Repeat Item" would be the last item of an earlier loop).
 // ---------- LOOP ----------
 const loopG = U();
@@ -386,21 +474,26 @@ if (TEST) {
   g = ifStart(out(qsU, 'Matches'), HAS_VALUE); speak('Bye.', 'en-US', 'com.apple.siri.natural.simone'); act('is.workflow.actions.exit', {}); ifEnd(g);
 }
 
-const promptFile = fs.existsSync(path.join(__dirname, 'prompt.local.txt')) ? 'prompt.local.txt' : 'prompt.txt';
-console.log('prompt: src/' + promptFile);
-const PROMPT = fs.readFileSync(path.join(__dirname, promptFile), 'utf8').replace(/\r\n/g, '\n').trimEnd();
 const vars = { Apps: variable('Apps'), Machines: variable('Machines'), Today: TODAY, Days: DAYS, Events: EVENTS, Reminders: REMINDERS, Lists: LISTS, WeatherNow: WEATHER_NOW, Forecast: FORECAST, History: variable('History'), Dictated: DICTATED };
-const parts = PROMPT.split(/\[(\w+)\]/).map((p, i) => (i % 2 ? vars[p] || (() => { throw new Error('unknown var ' + p); })() : p));
-const promptT = text(...parts);
+// fill the [Name] placeholders (plain text replace, so $ and \\ in the values stay as they are).
+// Dictated and History come last, so words you said can't be mistaken for a placeholder.
+const fillPrompt = tplVar => {
+  let cur = text(variable(tplVar));
+  for (const name of PROMPT_VARS) {
+    const u = U(); act('is.workflow.actions.text.replace', { WFInput: tok(cur), WFReplaceTextFind: '[' + name + ']', WFReplaceTextReplace: tok(vars[name]), WFReplaceTextRegularExpression: false, WFReplaceTextCaseSensitive: true, UUID: u });
+    cur = out(u, 'Updated Text');
+  }
+  return cur;
+};
 
 if (TEST) {
   act('is.workflow.actions.setvariable', { WFInput: attach(DICTATED), WFVariableName: 'Reply' });
 } else {
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Reply' });
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Brain' });
+const promptT = fillPrompt('PromptTpl');
 // the short prompt (src/prompt.lite.txt) for small or rate-limited models: Groq's free tier, Locally AI, a PC model with "prompt: lite"
-const LITE = fs.readFileSync(path.join(__dirname, 'prompt.lite.txt'), 'utf8').replace(/\r\n/g, '\n').trimEnd();
-const promptLiteT = text(...LITE.split(/\[(\w+)\]/).map((p, i) => (i % 2 ? vars[p] || (() => { throw new Error('unknown var ' + p); })() : p)));
+const promptLiteT = fillPrompt('LiteTpl');
 
 // keep only the JSON object when the AI adds a line before or after it (plain-text replies stay as they are)
 const keepJson = () => {
@@ -1277,4 +1370,6 @@ const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//
 const outFile = process.argv.slice(2).find(a => !a.startsWith('--')) || path.join(__dirname, '..', 'build', SHORTCUT_NAME + '.plist');
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, xml);
+// tools/publish.js tells the phone about this build
+if (!TEST) fs.writeFileSync(outFile.replace(/\.plist$/, '') + '.build.txt', BUILD + '\n' + SYNC_URL + '\n');
 console.log(`actions: ${A.length}, bytes: ${xml.length}`);
