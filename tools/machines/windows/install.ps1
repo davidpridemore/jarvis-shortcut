@@ -12,10 +12,20 @@ $admins = '*S-1-5-32-544'; $system = '*S-1-5-18'; $users = '*S-1-5-32-545'
 # 1. the scripts, writable only by administrators (they run with your rights)
 $dest = Join-Path $env:ProgramData 'jarvis'
 New-Item -ItemType Directory -Force (Join-Path $dest 'commands') | Out-Null
-Copy-Item (Join-Path $PSScriptRoot 'run.ps1') $dest -Force
+Copy-Item (Join-Path $PSScriptRoot 'run.ps1'), (Join-Path $PSScriptRoot 'update.ps1') $dest -Force
 Copy-Item (Join-Path $PSScriptRoot 'commands\*') (Join-Path $dest 'commands') -Force
 icacls $dest /inheritance:r /grant "${admins}:(OI)(CI)F" "${system}:(OI)(CI)F" "${users}:(OI)(CI)RX" | Out-Null
 "Scripts copied to $dest"
+
+# 1b. nightly update as a scheduled task: new and changed commands arrive without running this again
+$url = try { git -C $PSScriptRoot remote get-url origin } catch { $null }
+if ($url -like 'https://*') { Set-Content (Join-Path $dest 'update.env') "REPO_URL=$url" -Encoding ascii }
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + (Join-Path $dest 'update.ps1') + '"')
+$trigger = New-ScheduledTaskTrigger -Daily -At 4:17am
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+$principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+Register-ScheduledTask -TaskName 'Jarvis update' -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null
+"Updates itself every night at 4:17, or at the next start if the PC was off (log: $(Join-Path $dest 'update.log'))"
 
 # 2. OpenSSH Server, started with Windows
 if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
