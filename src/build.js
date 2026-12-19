@@ -1119,8 +1119,8 @@ ifEnd(gNoM);
 const mUsrU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[^@]+(?=@)', text: tok(text(variable('MachLogin'))), WFMatchTextCaseSensitive: false, UUID: mUsrU });
 const mHstU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?<=@)\\S+', text: tok(text(variable('MachLogin'))), WFMatchTextCaseSensitive: false, UUID: mHstU });
 // save-photos: the photo picker or the latest photos, each sent as the input of its own SSH call
-const gSph = ifStart(D('command'), IS, 'save-photos');
-const gPkp = ifStart(D('pick'), IS, 'yes');
+const gSph = ifStart(text(D('command')), IS, 'save-photos');
+const gPkp = ifStart(text(D('pick')), IS, 'yes');
 const spSelU = U(); act('is.workflow.actions.selectphoto', { WFSelectMultiplePhotos: true, UUID: spSelU });
 act('is.workflow.actions.setvariable', { WFInput: attach(out(spSelU, 'Photos')), WFVariableName: 'Pics' });
 ifElse(gPkp);
