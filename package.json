@@ -12,6 +12,7 @@
     "all": "npm run build && npm run sign && npm run build:test && npm run sign:test && npm run build:launcher && npm run sign:launcher",
     "build:launcher": "node src/launcher.js build/Hey-Jarvis.plist",
     "sign:launcher": "node tools/sign.js build/Hey-Jarvis.plist build/Hey-Jarvis.shortcut \"Hey Jarvis\"",
+    "release:machines": "node tools/release-machines.js",
     "build:inbox": "node src/inbox.js build/Jarvis-Inbox.plist",
     "sign:inbox": "node tools/sign.js build/Jarvis-Inbox.plist build/Jarvis-Inbox.shortcut \"Jarvis Inbox\""
   },
