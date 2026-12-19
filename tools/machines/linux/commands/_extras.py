@@ -190,7 +190,7 @@ def wake(arg):
     if not macs:
         return ("I don't know any computer's network address yet. On %s, add a line like gaming-pc=aa:bb:cc:dd:ee:ff "
                 "to %s." % (HOST, cfg))
-    # the exact name, else one that contains the word I said (windows for gaming-pc), else the only one there is
+    # the exact name, else one that contains the word I said (gaming for gaming-pc), else the only one there is
     name = want if want in macs else next((k for k in macs if want and (want in k or k in want)), None)
     if name is None and len(macs) == 1:
         name = next(iter(macs))

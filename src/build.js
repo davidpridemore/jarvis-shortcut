@@ -337,6 +337,20 @@ act('is.workflow.actions.setvariable', { WFInput: attach(text(out(dbU, 'File')))
 // the AI only sees the names and descriptions, not the logins
 const mcU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-machines.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: mcU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(mcU, 'File'))), WFVariableName: 'MachCfg' });
+// src/machines.local.txt (gitignored, personal builds only): your computers in the same format. If the phone's file
+// doesn't have its first line yet, the phone's file is replaced with it once (fixes a file saved with a wrong name)
+const machSeedFile = path.join(__dirname, 'machines.local.txt');
+if (fs.existsSync(machSeedFile)) {
+  const seed = fs.readFileSync(machSeedFile, 'utf8').replace(/\r\n/g, '\n').split('\n').map(l => l.trim()).filter(l => /^[^:#]+:\s*\S+@\S+/.test(l)).join('\n');
+  if (seed) {
+    console.log('machines: seeded from src/machines.local.txt (' + seed.split('\n').length + ')');
+    const gSeed = ifStart(text(variable('MachCfg')), CONTAINS, seed.split('\n')[0]);
+    ifElse(gSeed);
+    act('is.workflow.actions.setvariable', { WFInput: attach(text(seed)), WFVariableName: 'MachCfg' });
+    act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(seed, '\n')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-machines.txt' });
+    ifEnd(gSeed);
+  }
+}
 const mdU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(variable('MachCfg'))), WFReplaceTextFind: '(?m)^([^:\\n]+):[ \\t]*\\S+[ \\t]+(\\S.*?)[ \\t]*$', WFReplaceTextReplace: '$1 ($2)', WFReplaceTextRegularExpression: true, UUID: mdU });
 const mnU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(mdU, 'Updated Text')), WFReplaceTextFind: '(?m):[ \\t]*\\S+', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: mnU });
 const mn2U = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(mnU, 'Updated Text')), WFReplaceTextFind: '\\s*\\n\\s*(?=\\S)', WFReplaceTextReplace: '; ', WFReplaceTextRegularExpression: true, UUID: mn2U });

@@ -196,6 +196,8 @@ command from its `commands` folder by name. Claude picks the name; it can never 
    windows: you@gaming-pc
    ```
    Claude sees the names and descriptions, never the logins.
+   For your own builds you can also list them in `src/machines.local.txt` (same format, gitignored): the phone's
+   file is replaced with it once, when it doesn't have its first line yet.
 
 Both install scripts also set up a nightly update (4:17, and after a restart or a missed night). It installs
 only the `machines` tag, and only if that tag is signed by a key in the computer's own `allowed_signers` file
