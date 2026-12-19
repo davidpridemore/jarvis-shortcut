@@ -206,6 +206,9 @@ hacked account, changes nothing on the computers. You only run the install scrip
 sudo rules on Linux. Logs: `~/.local/state/jarvis-update.log` and `C:\ProgramData\jarvis\update.log`.
 If you fork this repo, put your own key in `tools/machines/allowed_signers` before installing.
 
+**Branches:** `main` is the stable line. New work lands on `dev` first, and experimental builds come from there
+(GitHub pre-releases, and `npm run release:machines -- dev` to send `dev`'s computer scripts to your machines).
+
 `status` answers in one or two sentences, problems first ("One problem on media-box: Immich isn't answering.
 Everything else is fine."). On Linux it checks disks (90% full is a problem), memory, failed systemd services,
 Jellyfin (answers, API key, a failed library scan in the last two days, who is watching), Immich (if
