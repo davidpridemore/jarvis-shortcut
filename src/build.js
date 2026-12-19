@@ -1367,6 +1367,119 @@ ifEnd(g);
 // machine: run a command on one of my computers over SSH (tools/machines). The key there may only run run.sh / run.ps1,
 // which runs a script from its commands folder by name; the argument goes as base64 so it is never parsed as code
 g = ifStart(ACTION, IS, 'machine');
+// wake through the FRITZ!Box (jarvis-fritz.txt): works while the media server is off. The box's TR-064 interface sends
+// the magic packet itself (Hosts service, X_AVM-DE_WakeOnLANByMACAddress). The file, asked for on the first "wake":
+//   url: http://192.168.178.1:49000   (at home; from anywhere: https://YOUR-ADDRESS.myfritz.net:PORT)
+//   user: jarvis
+//   password: ...
+//   gaming-pc=aa:bb:cc:dd:ee:ff        (one line per computer, added when it is first woken)
+// "url: none" = wake through the media server instead (the old way)
+act('is.workflow.actions.setvariable', { WFInput: attach(text('ssh')), WFVariableName: 'Route' });
+const gWk = ifStart(text(D('command')), IS, 'wake');
+const fzOpU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-fritz.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: fzOpU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(fzOpU, 'File'))), WFVariableName: 'FritzCfg' });
+const fzField = (name, varName) => {
+  const m = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?im)(?<=^' + name + ':[ \\t]{0,9})\\S(?:.*\\S)?', text: tok(text(variable('FritzCfg'))), WFMatchTextCaseSensitive: false, UUID: m });
+  const fi = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(m, 'Matches')), WFItemSpecifier: 'First Item', UUID: fi });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(fi, 'Item from List')), WFVariableName: varName });
+};
+fzField('url', 'FzUrl');
+const gFzNew = ifStart(variable('FzUrl'), NO_VALUE);
+const fzAskU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'Wake computers through your FRITZ!Box? Its address (from anywhere: your MyFRITZ! address with https and port). Type no to wake them through the media server instead.', WFAskActionDefaultAnswer: 'http://192.168.178.1:49000', WFInputType: 'Text', UUID: fzAskU });
+const gFzNo = ifStart(out(fzAskU, 'Provided Input'), IS, 'no');
+act('is.workflow.actions.setvariable', { WFInput: attach(text('url: none')), WFVariableName: 'FritzCfg' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text('none')), WFVariableName: 'FzUrl' });
+ifElse(gFzNo);
+const fzUsU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'FRITZ!Box user name (System > FRITZ!Box Users; the user needs the right "FRITZ!Box settings", plus access from the internet to work away from home)', WFAskActionDefaultAnswer: 'jarvis', WFInputType: 'Text', UUID: fzUsU });
+const fzPwU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'Password of that FRITZ!Box user (saved only on this phone)', WFInputType: 'Text', UUID: fzPwU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text('url: ', out(fzAskU, 'Provided Input'), '\nuser: ', out(fzUsU, 'Provided Input'), '\npassword: ', out(fzPwU, 'Provided Input'))), WFVariableName: 'FritzCfg' });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(fzAskU, 'Provided Input')), WFVariableName: 'FzUrl' });
+ifEnd(gFzNo);
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(variable('FritzCfg'), '\n')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-fritz.txt' });
+ifEnd(gFzNew);
+const gFzNone = ifStart(text(variable('FzUrl')), IS, 'none');
+ifElse(gFzNone);
+act('is.workflow.actions.setvariable', { WFInput: attach(text('fritz')), WFVariableName: 'Route' });
+ifEnd(gFzNone);
+ifEnd(gWk);
+
+const gFz = ifStart(text(variable('Route')), IS, 'fritz');
+fzField('user', 'FzUser'); fzField('password', 'FzPass');
+// the computer's network (MAC) address: its line in the file, else asked once and added
+const fzMacU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: tok(text('(?im)(?<=^', D('value'), '[ \\t]{0,9}=[ \\t]{0,9})\\S+')), text: tok(text(variable('FritzCfg'))), WFMatchTextCaseSensitive: false, UUID: fzMacU });
+const fzMacFU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(fzMacU, 'Matches')), WFItemSpecifier: 'First Item', UUID: fzMacFU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(fzMacFU, 'Item from List')), WFVariableName: 'FzMac' });
+const gFzMac = ifStart(variable('FzMac'), NO_VALUE);
+const fzMAskU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: tok(text('Network (MAC) address of ', D('value'), "'s wired network card, like aa:bb:cc:dd:ee:ff")), WFInputType: 'Text', UUID: fzMAskU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('FritzCfg'), '\n', D('value'), '=', out(fzMAskU, 'Provided Input'))), WFVariableName: 'FritzCfg' });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(variable('FritzCfg'), '\n')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-fritz.txt' });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(fzMAskU, 'Provided Input')), WFVariableName: 'FzMac' });
+ifEnd(gFzMac);
+const fzBaseU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(variable('FzUrl'))), WFReplaceTextFind: '/+$', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: fzBaseU });
+const FZ_PATH = '/upnp/control/hosts';
+const fzCtl = text(out(fzBaseU, 'Updated Text'), FZ_PATH);
+const fzBody = text('<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:X_AVM-DE_WakeOnLANByMACAddress xmlns:u="urn:dslforum-org:service:Hosts:1"><NewMACAddress>', variable('FzMac'), '</NewMACAddress></u:X_AVM-DE_WakeOnLANByMACAddress></s:Body></s:Envelope>');
+const fzPost = (url, auth) => {
+  const h = [['Content-Type', tok('text/xml; charset="utf-8"')], ['SOAPACTION', tok('"urn:dslforum-org:service:Hosts:1#X_AVM-DE_WakeOnLANByMACAddress"')]];
+  if (auth) h.push(['Authorization', tok(auth)]);
+  const r = U(); act('is.workflow.actions.downloadurl', { WFURL: tok(url), WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(fzBody), WFHTTPHeaders: dictField(h), ShowWhenRun: false, UUID: r });
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(out(r, 'Contents of URL'))), WFVariableName: 'FzRes' });
+};
+const FZ_OK = 'WakeOnLANByMACAddressResponse';
+// 1. basic login, sent right away (the box takes it over https)
+const fzB64U = U(); act('is.workflow.actions.base64encode', { WFInput: attach(text(variable('FzUser'), ':', variable('FzPass'))), WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None', UUID: fzB64U });
+fzPost(fzCtl, text('Basic ', out(fzB64U, 'Base64 Encoded')));
+act('is.workflow.actions.setvariable', { WFInput: attach(text('basic login')), WFVariableName: 'FzHow' });
+const gOk1 = ifStart(text(variable('FzRes')), CONTAINS, FZ_OK);
+ifElse(gOk1);
+// 2. digest login (what the box asks for over http): read its challenge, then answer it
+const fzHdU = U(); act('is.workflow.actions.url.getheaders', { WFInput: attach(fzCtl), UUID: fzHdU });
+const fzHdT = text(out(fzHdU, 'Headers of URL'));
+const fzRx = (re, varName) => {
+  const m = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: re, text: tok(fzHdT), WFMatchTextCaseSensitive: false, UUID: m });
+  const fi = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(m, 'Matches')), WFItemSpecifier: 'First Item', UUID: fi });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(fi, 'Item from List')), WFVariableName: varName });
+};
+fzRx('(?<=nonce=")[^"]+', 'FzNonce'); fzRx('(?<=realm=")[^"]+', 'FzRealm');
+const gNonce = ifStart(variable('FzNonce'), HAS_VALUE);
+const md5 = t => {
+  const h = U(); act('is.workflow.actions.hash', { WFInput: attach(t), WFHashType: 'MD5', UUID: h });
+  const c = U(); act('is.workflow.actions.text.changecase', { text: tok(out(h, 'Hash')), WFCaseType: 'lowercase', UUID: c });
+  return out(c, 'Updated Text');
+};
+const ha1 = md5(text(variable('FzUser'), ':', variable('FzRealm'), ':', variable('FzPass')));
+const ha2 = md5(text('POST:' + FZ_PATH));
+const CNONCE = '0a4f113b';
+const resp = md5(text(ha1, ':', variable('FzNonce'), ':00000001:' + CNONCE + ':auth:', ha2));
+fzPost(fzCtl, text('Digest username="', variable('FzUser'), '", realm="', variable('FzRealm'), '", nonce="', variable('FzNonce'), '", uri="' + FZ_PATH + '", algorithm=MD5, qop=auth, nc=00000001, cnonce="' + CNONCE + '", response="', resp, '"'));
+act('is.workflow.actions.setvariable', { WFInput: attach(text('digest login')), WFVariableName: 'FzHow' });
+ifEnd(gNonce);
+const gOk2 = ifStart(text(variable('FzRes')), CONTAINS, FZ_OK);
+ifElse(gOk2);
+// 3. the login in the address, for iOS to answer the challenge itself
+const fzUeU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(variable('FzUser')), UUID: fzUeU });
+const fzPeU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(variable('FzPass')), UUID: fzPeU });
+const fzCrU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(fzCtl), WFReplaceTextFind: '^(https?://)', WFReplaceTextReplace: tok(text('$1', out(fzUeU, 'URL Encoded Text'), ':', out(fzPeU, 'URL Encoded Text'), '@')), WFReplaceTextRegularExpression: true, UUID: fzCrU });
+fzPost(text(out(fzCrU, 'Updated Text')));
+act('is.workflow.actions.setvariable', { WFInput: attach(text('login in the address')), WFVariableName: 'FzHow' });
+ifEnd(gOk2);
+ifEnd(gOk1);
+const gOk = ifStart(text(variable('FzRes')), CONTAINS, FZ_OK);
+const fzOkT = text('Waking ', D('value'), ' through the FRITZ!Box. Give it a minute.');
+speak(fzOkT, 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(fzOkT), WFVariableName: 'Said' });
+const gFzDbg = ifStart(text(variable('Debug')), IS, 'on');
+speak(text('FRITZ!Box took the ', variable('FzHow'), '.'), 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gFzDbg);
+ifElse(gOk);
+// the box's own error (errorDescription in its SOAP fault), else the start of what it sent
+const fzErU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?<=<errorDescription>)[^<]+|(?<=<title>)[^<]+|^[\\s\\S]{1,120}', text: tok(text(variable('FzRes'))), WFMatchTextCaseSensitive: false, UUID: fzErU });
+const fzErFU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(fzErU, 'Matches')), WFItemSpecifier: 'First Item', UUID: fzErFU });
+const fzBadT = text("The FRITZ!Box didn't wake ", D('value'), '. It said: ', out(fzErFU, 'Item from List'), '. Check the user and password in jarvis-fritz.txt in the Shortcuts folder.');
+speak(fzBadT, 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(fzBadT), WFVariableName: 'Said' });
+ifEnd(gOk);
+ifElse(gFz);
 // the login after "name:", or else a login whose host is that name (the AI may say "media-box" for the line "linux: you@media-box")
 const mLgU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: tok(text('(?im)(?<=^', D('machine'), ':[ \\t]{0,9})\\S+|(?<=^[^:\\n]{1,40}:[ \\t]{0,9})[^@\\s]+@', D('machine'), '(?=\\s|$)')), text: tok(text(variable('MachCfg'))), WFMatchTextCaseSensitive: false, UUID: mLgU });
 const mlfU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(mLgU, 'Matches')), WFItemSpecifier: 'First Item', UUID: mlfU });
@@ -1441,6 +1554,7 @@ act('is.workflow.actions.setvariable', { WFInput: attach(mNoT), WFVariableName: 
 ifEnd(gMo);
 ifEnd(gJpg);
 ifEnd(gSph);
+ifEnd(gFz);
 ifEnd(g);
 
 // newlist: create a Reminders list (Reminders' own Create List action, iOS 18+), optionally with first items
