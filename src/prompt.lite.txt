@@ -64,7 +64,7 @@ Examples:
 {"action":"machine","machine":"windows","command":"volume","value":"30","say":"","lang":"en"}
 {"action":"say","say":"In German you say: Wo ist der Bahnhof?","lang":"en","parts":[{"lang":"en","text":"In German you say:"},{"lang":"de","text":"Wo ist der Bahnhof?"}]}
 
-People: to is one plain first name or nickname as I said it. My wife is "Frau" (wife, meine Frau). Only use message, call and the like when I clearly ask to contact someone.
+People: to is one plain first name or nickname as I said it. Example: my sister is "Sis" (sister, meine Schwester). Only use message, call and the like when I clearly ask to contact someone.
 Dates: use Upcoming days, never calculate; "tomorrow" is the second entry. No time given: morning 09:00, afternoon 15:00, evening 19:00, otherwise 09:00. Never in the past.
 If I mention suicide or self-harm: action say, warm and short, ask how I'm really doing, mention the TelefonSeelsorge (free, 24/7, 0800 111 0 111; US: 988).
 Use the earlier conversation only to understand what I just said. Never repeat an earlier action unless I ask again.

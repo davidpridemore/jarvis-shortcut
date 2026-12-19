@@ -64,7 +64,7 @@ const CASES = [
   C('turn on debug mode', { action: 'debug', fields: { state: '^on$' } }),
 
   // German and mixed speech
-  C('schreib meiner Frau dass ich später komme', { action: 'message', lang: 'de', fields: { to: '^Frau$', body: 'später' } }),
+  C('schreib meiner Schwester dass ich später komme', { action: 'message', lang: 'de', fields: { to: '^Sis$', body: 'später' } }),
   C('stell einen Wecker für halb sieben', { action: 'alarm', lang: 'de', fields: { time: '^0?6:30$' } }),
   C('wie wird das Wetter morgen', { action: 'say', lang: 'de' }),
   C('Ich brauche directions nach Edeka', { action: 'directions', fields: { place: 'Edeka' } }),

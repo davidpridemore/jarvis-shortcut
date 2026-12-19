@@ -368,7 +368,7 @@ Without `src/sync.local.txt` the build works exactly as before.
 
 - Copy `src/prompt.txt` to `src/prompt.local.txt` and edit it. The build uses the local file if
   it exists, and `.gitignore` keeps it out of git. Put your own nicknames there, e.g. who
-  "my wife" is in your contacts.
+  "my sister" is in your contacts.
 - The speaking voice is set in `src/build.js` (`com.apple.siri.natural.simone` for English,
   the default voice for German).
 - Calls prefer a mobile number using a pattern for **German** mobile numbers
