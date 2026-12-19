@@ -214,7 +214,7 @@ def wake(arg):
                     pass
     if not sent:
         return "I couldn't send the wake-up signal from %s." % HOST
-    return "Sent the wake-up signal to %s. It usually takes about half a minute to come up." % name
+    return "Sent the wake-up signal to %s." % name
 
 
 if __name__ == "__main__":
