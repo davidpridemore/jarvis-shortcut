@@ -3,6 +3,7 @@ $name = $env:COMPUTERNAME.ToLower()
 function Join-Spoken($items) { $a = @($items); if ($a.Count -le 1) { return ($a -join '') }; ($a[0..($a.Count - 2)] -join ', ') + ' and ' + $a[-1] }
 $busy = [Collections.Generic.List[string]]::new()
 $waiting = [Collections.Generic.List[string]]::new()
+$queued = [Collections.Generic.List[string]]::new()
 
 # browsers: Chrome and Edge write .crdownload, Firefox .part, until the download is done
 $dl = try { (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path } catch { $null }
@@ -27,12 +28,16 @@ if ($steam -and (Test-Path $steam)) {
     $flags = [long](& $get 'StateFlags'); $game = & $get 'name'
     if (-not $game -or $flags -eq 4) { continue }
     $total = [double]("0" + (& $get 'BytesToDownload')); $done = [double]("0" + (& $get 'BytesDownloaded'))
-    $pct = if ($total -gt 0) { " ($([int](100 * $done / $total))% downloaded)" } else { '' }
+    $pct = if ($total -gt 0 -and $done -gt 0) { " ($([int](100 * $done / $total))% downloaded)" } else { '' }
     # 256 update running, 1024 started, 1048576 downloading, 2097152 staging, 4194304 committing, 524288 preallocating
     if ($flags -band (256 + 1024 + 524288 + 1048576 + 2097152 + 4194304)) { $busy.Add("Steam is updating $game$pct") }
-    elseif ($flags -band (2 + 512)) { $waiting.Add("$game has an update waiting$pct") }
+    elseif ($flags -band (2 + 512)) { $queued.Add("$game$pct") }
   }
 }
+# a long list of games is too much to listen to
+if ($queued.Count -eq 1) { $waiting.Add("$($queued[0]) has an update waiting") }
+elseif ($queued.Count -le 3 -and $queued.Count) { $waiting.Add("$(Join-Spoken $queued) have updates waiting") }
+elseif ($queued.Count) { $waiting.Add("$($queued.Count) Steam games have updates waiting") }
 
 if ($busy.Count) {
   $t = "Not yet. On $name, $(Join-Spoken $busy)."

@@ -16,57 +16,7 @@ if (-not $Action) {
 if (-not $Value) { $Value = '' }
 function Done([string]$t) { if ($Out) { Set-Content -Path "$Out.tmp" -Value $t -Encoding utf8 -NoNewline; Move-Item "$Out.tmp" $Out -Force } else { $t } }
 
-Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class JarvisWin {
-  [DllImport("user32.dll")] public static extern bool LockWorkStation();
-  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
-  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-  [DllImport("powrprof.dll")] public static extern bool SetSuspendState(bool hibernate, bool force, bool noWakeEvents);
-  public static void Key(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
-  [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
-  [DllImport("advapi32.dll")] static extern bool OpenProcessToken(IntPtr p, uint access, out IntPtr tok);
-  [DllImport("advapi32.dll")] static extern bool LookupPrivilegeValue(string sys, string name, out long luid);
-  [DllImport("advapi32.dll")] static extern bool AdjustTokenPrivileges(IntPtr tok, bool none, ref Priv p, int len, IntPtr prev, IntPtr rlen);
-  [StructLayout(LayoutKind.Sequential, Pack = 1)] struct Priv { public int Count; public long Luid; public int Attr; }
-  // sleep needs the shutdown right switched on (every user has it, but it starts switched off)
-  public static bool Suspend() {
-    IntPtr tok; var p = new Priv { Count = 1, Attr = 2 };
-    if (OpenProcessToken(GetCurrentProcess(), 0x28, out tok) && LookupPrivilegeValue(null, "SeShutdownPrivilege", out p.Luid))
-      AdjustTokenPrivileges(tok, false, ref p, 0, IntPtr.Zero, IntPtr.Zero);
-    return SetSuspendState(false, false, false);
-  }
-}
-[Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IAudioEndpointVolume {
-  int RegisterControlChangeNotify(IntPtr p); int UnregisterControlChangeNotify(IntPtr p);
-  int GetChannelCount(out uint n);
-  int SetMasterVolumeLevel(float db, ref Guid ctx); int SetMasterVolumeLevelScalar(float level, ref Guid ctx);
-  int GetMasterVolumeLevel(out float db); int GetMasterVolumeLevelScalar(out float level);
-  int SetChannelVolumeLevel(uint ch, float db, ref Guid ctx); int SetChannelVolumeLevelScalar(uint ch, float level, ref Guid ctx);
-  int GetChannelVolumeLevel(uint ch, out float db); int GetChannelVolumeLevelScalar(uint ch, out float level);
-  int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid ctx); int GetMute(out bool mute);
-}
-[Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IMMDevice { int Activate(ref Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
-[Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IMMDeviceEnumerator { int NotImpl1(); int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice dev); }
-[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumerator { }
-public static class JarvisAudio {
-  static IAudioEndpointVolume Vol() {
-    var e = (IMMDeviceEnumerator)new MMDeviceEnumerator(); IMMDevice d;
-    Marshal.ThrowExceptionForHR(e.GetDefaultAudioEndpoint(0, 1, out d));
-    var iid = typeof(IAudioEndpointVolume).GUID; object o;
-    Marshal.ThrowExceptionForHR(d.Activate(ref iid, 23, IntPtr.Zero, out o));
-    return (IAudioEndpointVolume)o;
-  }
-  public static int Get() { float v; Vol().GetMasterVolumeLevelScalar(out v); return (int)Math.Round(v * 100); }
-  public static void Set(int pct) { var g = Guid.Empty; Vol().SetMasterVolumeLevelScalar(Math.Max(0, Math.Min(100, pct)) / 100f, ref g); }
-  public static bool Muted() { bool m; Vol().GetMute(out m); return m; }
-  public static void Mute(bool m) { var g = Guid.Empty; Vol().SetMute(m, ref g); }
-}
-'@
+Add-Type -Path (Join-Path $PSScriptRoot '_desktop.cs') -ReferencedAssemblies System.Windows.Forms, System.Drawing
 
 function Test-Locked { [bool](Get-Process LogonUI -ErrorAction SilentlyContinue) }
 
@@ -143,24 +93,8 @@ switch ($Action) {
   }
   'screenshot' {
     if (Test-Locked) { Done "$($env:COMPUTERNAME.ToLower()) is locked, so there's nothing to see."; break }
-    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    [void][JarvisWin]::SetProcessDPIAware()
-    $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
-    $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size); $g.Dispose()
     # small enough to come back over SSH quickly, big enough to read on the phone
-    $scale = [math]::Min(1, 1920 / $b.Width)
-    $w = [int]($b.Width * $scale); $h = [int]($b.Height * $scale)
-    $small = New-Object System.Drawing.Bitmap $w, $h
-    $g = [System.Drawing.Graphics]::FromImage($small)
-    $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($bmp, 0, 0, $w, $h); $g.Dispose(); $bmp.Dispose()
-    $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
-    $p = New-Object System.Drawing.Imaging.EncoderParameters 1
-    $p.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]75)
-    $ms = New-Object IO.MemoryStream
-    $small.Save($ms, $enc, $p); $small.Dispose()
-    Done ([Convert]::ToBase64String($ms.ToArray()))
+    Done ([JarvisScreen]::Jpeg(3440, 70))
   }
   default { Done "I can't do $Action on the desktop." }
 }
