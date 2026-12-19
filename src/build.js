@@ -37,17 +37,19 @@ const ifEnd = g => act('is.workflow.actions.conditional', { GroupingIdentifier: 
 const IS = 4, CONTAINS = 99, HAS_VALUE = 100, NO_VALUE = 101;
 const eachStart = input => { const g = U(); act('is.workflow.actions.repeat.each', { WFInput: attach(input), GroupingIdentifier: g, WFControlFlowMode: 0 }); return g; };
 const eachEnd = g => { const u = U(); act('is.workflow.actions.repeat.each', { UUID: u, GroupingIdentifier: g, WFControlFlowMode: 2 }); return out(u, 'Repeat Results'); };
-const speak = (t, lang, voice) => act('is.workflow.actions.speaktext', Object.assign({ WFText: tok(t), WFSpeakTextLanguage: lang }, voice ? { WFSpeakTextVoice: voice } : {}));
+const speak = (t, lang, voice, rate) => act('is.workflow.actions.speaktext', Object.assign({ WFText: tok(t), WFSpeakTextLanguage: lang }, voice ? { WFSpeakTextVoice: voice } : {}, rate ? { WFSpeakTextRate: rate } : {}));
+// the Spanish voice reads fast; slow it down a bit (0.5 is normal speed)
+const ES_RATE = 0.42;
 // voices: en (Simone), de, es. speakLang picks by the text's language; speakAs lets the saved Voice setting (jarvis-voice.txt) override it
 const speakLang = (t, langT) => {
   const a = ifStart(langT, IS, 'de'); speak(t, 'de-DE'); ifElse(a);
-  const b = ifStart(langT, IS, 'es'); speak(t, 'es-ES'); ifElse(b);
+  const b = ifStart(langT, IS, 'es'); speak(t, 'es-ES', null, ES_RATE); ifElse(b);
   speak(t, 'en-US', 'com.apple.siri.natural.simone');
   ifEnd(b); ifEnd(a);
 };
 const speakAs = (t, langT) => {
   const a = ifStart(text(variable('Voice')), IS, 'de'); speak(t, 'de-DE'); ifElse(a);
-  const b = ifStart(text(variable('Voice')), IS, 'es'); speak(t, 'es-ES'); ifElse(b);
+  const b = ifStart(text(variable('Voice')), IS, 'es'); speak(t, 'es-ES', null, ES_RATE); ifElse(b);
   const c = ifStart(text(variable('Voice')), IS, 'en'); speak(t, 'en-US', 'com.apple.siri.natural.simone'); ifElse(c);
   speakLang(t, langT);
   ifEnd(c); ifEnd(b); ifEnd(a);
