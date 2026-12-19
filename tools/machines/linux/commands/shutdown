@@ -1,7 +1,3 @@
 #!/usr/bin/env bash
-# a minute's delay so "cancel shutdown" can still stop it
-if sudo -n /usr/sbin/shutdown -h +1 >/dev/null 2>&1; then
-  echo "Shutting down in one minute. Say cancel shutdown to stop it."
-else
-  echo "I'm not allowed to shut this machine down. Run the Jarvis install script again."
-fi
+# right away, or after the delay in minutes I give ("shut down in 10 minutes"); see _power
+exec "$(dirname "$0")/_power" h "${1:-}"

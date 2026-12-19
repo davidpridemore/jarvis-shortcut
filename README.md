@@ -217,7 +217,8 @@ and which of your other Tailscale computers are online or asleep, so you can ask
 without Jarvis stopping. Leave checks out with `SKIP=tailscale,gpu` and disks with `IGNORE_MOUNTS=/mnt/x` in
 `~/jarvis/status.env`. On Windows it checks drives, memory, Ollama (if installed) and a waiting restart.
 
-**Everyday PC commands.** Besides `status`, both computers answer `restart`, `lock`, `volume` (a number, up, down,
+**Everyday PC commands.** `shutdown` and `restart` act right away, or after a delay you give ("restart in 10
+minutes"), which "cancel shutdown" can stop. Besides `status`, both computers answer `restart`, `lock`, `volume` (a number, up, down,
 mute, unmute), `media` (play, pause, next, previous, stop), `disk` (free space), `temperature` (CPU and graphics
 card, plus CPU load) and `downloads` (browser downloads still running, Steam downloads and game updates). Windows
 also has `sleep` and `screenshot`: the screenshot comes back to the phone and opens in Quick Look.
@@ -229,7 +230,7 @@ also has `sleep` and `screenshot`: the screenshot comes back to the phone and op
   [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) and let it start with Windows,
   and `temperature` reads its CPU and graphics card sensors.
 - *Linux:* `lock`, `volume` and `media` act on your desktop session (logind, PipeWire or PulseAudio, and MPRIS media
-  players), so someone must be signed in there. `restart` needs the install script run once more for its sudo rule.
+  players), so someone must be signed in there. `shutdown` and `restart` need the install script run once more for their sudo rules.
 - *Wake-on-LAN:* "turn on my PC" runs `wake` on the Linux machine, which sends the wake-up packet on your home
   network, so it works while the PC is asleep or off. Add the PC's wired network address to `~/jarvis/wake.env`
   (`gaming-pc=aa:bb:cc:dd:ee:ff`, from `Get-NetAdapter` on Windows), turn on "Wake on Magic Packet" in the network

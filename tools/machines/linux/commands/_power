@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Shared by shutdown and restart: _power h|r "<argument>". The argument's last line is a delay in minutes
+# (digits); none means right away. A delay can be cancelled with "cancel shutdown".
+mode="$1"; what=$([[ "$mode" == r ]] && echo "Restarting" || echo "Shutting down")
+mins="$(printf '%s\n' "${2:-}" | sed '/^[[:space:]]*$/d' | tail -n1 | tr -cd '0-9')"
+mins="${mins:-0}"; mins=$((10#$mins))
+(( mins > 10080 )) && mins=10080   # a week at most
+if (( mins == 0 )); then
+  if ! sudo -n -l /usr/sbin/shutdown -$mode now >/dev/null 2>&1; then
+    echo "I'm not allowed to do that right away on $(hostname). Run the Jarvis install script again."; exit 0
+  fi
+  # a few seconds later, in the background, so this answer still reaches the phone
+  setsid bash -c "sleep 3; sudo -n /usr/sbin/shutdown -$mode now" </dev/null >/dev/null 2>&1 &
+  echo "$what now."
+else
+  if sudo -n /usr/sbin/shutdown -$mode +$mins >/dev/null 2>&1; then
+    unit=$([[ $mins == 1 ]] && echo minute || echo minutes)
+    echo "$what in $mins $unit. Say cancel shutdown to stop it."
+  else
+    echo "I'm not allowed to do that on $(hostname). Run the Jarvis install script again."
+  fi
+fi

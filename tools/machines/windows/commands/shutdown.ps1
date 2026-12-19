@@ -1,4 +1,3 @@
-# a minute's delay so "cancel shutdown" can still stop it
-shutdown.exe /s /t 60 /c "Jarvis: shutting down in one minute" 2>$null | Out-Null
-if ($LASTEXITCODE -eq 0) { 'Shutting down in one minute. Say cancel shutdown to stop it.' }
-else { "I couldn't shut this machine down." }
+# right away, or after the delay in minutes I give ("shut down in 10 minutes"); see _power.ps1
+param([string]$Arg = '')
+& (Join-Path $PSScriptRoot '_power.ps1') s $Arg

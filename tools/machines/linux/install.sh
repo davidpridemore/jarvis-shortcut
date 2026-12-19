@@ -50,7 +50,7 @@ if [[ ! -f "$dest/photos.env" ]]; then
 fi
 
 # 5. allow exactly these commands without a password
-rules="$USER ALL=(root) NOPASSWD: /usr/sbin/shutdown -h +1, /usr/sbin/shutdown -r +1, /usr/sbin/shutdown -c, /usr/bin/systemctl stop jellyfin, /usr/bin/systemctl start jellyfin"
+rules="$USER ALL=(root) NOPASSWD: /usr/sbin/shutdown -h now, /usr/sbin/shutdown -r now, /usr/sbin/shutdown -h +[0-9]*, /usr/sbin/shutdown -r +[0-9]*, /usr/sbin/shutdown -c, /usr/bin/systemctl stop jellyfin, /usr/bin/systemctl start jellyfin"
 tmp="$(mktemp)"; echo "$rules" > "$tmp"
 if sudo visudo -cf "$tmp" >/dev/null; then
   sudo install -m 440 -o root -g root "$tmp" "/etc/sudoers.d/jarvis-$USER"
