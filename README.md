@@ -237,14 +237,13 @@ also has `sleep` and `screenshot`: the screenshot comes back to the phone and op
   network, so it works while the PC is asleep or off. Add the PC's wired network address to `~/jarvis/wake.env`
   (`gaming-pc=aa:bb:cc:dd:ee:ff`, from `Get-NetAdapter` on Windows), turn on "Wake on Magic Packet" in the network
   adapter's Advanced settings (and Wake-on-LAN in the BIOS to wake it from off), and turn off Fast Startup.
-- *Wake through a FRITZ!Box:* the Linux machine can't wake anything while it is off itself. With a FRITZ!Box, the
-  first "turn on my PC" asks for the box's address (`http://192.168.178.1:49000` at home, or your MyFRITZ! address
-  with `https://` and its port to work from anywhere), a FRITZ!Box user and its password, then the PC's MAC address,
-  and saves them in `jarvis-fritz.txt` on the phone. The box then sends the wake-up packet itself (TR-064,
-  `X_AVM-DE_WakeOnLANByMACAddress`). Create a separate FRITZ!Box user for this (System > FRITZ!Box Users) with the
-  right "FRITZ!Box settings" (and "access from the internet" for MyFRITZ!), and check that "Allow access for
-  applications" is on under Home Network > Network > Network Settings. Type `no` at the first question to keep
-  waking through the Linux machine.
+- *Wake through a FRITZ!Box:* the Linux machine can't wake anything while it is off itself. With a FRITZ!Box at its
+  default address (`192.168.178.1`), Jarvis asks the box to send the wake-up packet instead (TR-064,
+  `X_AVM-DE_WakeOnLANByMACAddress`; on the home network it needs no login). This works while the phone is on the home
+  Wi-Fi. The first "turn on my PC" asks for the PC's MAC address and saves it in `jarvis-fritz.txt` on the phone
+  (`gaming-pc=aa:bb:cc:dd:ee:ff`); personal builds can carry it in `src/fritz.local.txt`. Add `url: http://...:49000`
+  to that file for a box at another address, or `url: none` to keep waking through the Linux machine. "Allow access
+  for applications" must be on in the FRITZ!Box (Home Network > Network > Network Settings).
 
 To add your own command, put a script in `~/jarvis/commands` (Linux) or
 `C:\ProgramData\jarvis\commands\NAME.ps1` (Windows) that prints one sentence for Jarvis to read
