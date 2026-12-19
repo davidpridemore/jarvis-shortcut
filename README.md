@@ -31,6 +31,7 @@ The shortcut is generated from code (`src/build.js`), so it can be built and sig
 | Camera & screen | "What is this?" (Claude camera), "Read this sign", "Translate this menu", "Summarize my screen" |
 | Apps & web | "Open Instagram", "Search the web for…" |
 | Your own AI | "Use my PC" (your own model, e.g. Ollama), "Use Groq", "Debug mode on" ([details](#bring-your-own-model)) |
+| Your computers | "Shut down the Linux box", "Scan the Jellyfin libraries", "Super Mario Bros is the wrong movie, it's Gone with the Wind" ([details](#control-your-computers)) |
 
 It understands English, German and Spanish, including mixed speech like Denglish or Spanglish
 and garbled dictation (see [Voices and Spanish](#voices-and-spanish)).
@@ -124,8 +125,8 @@ model: gemma4:26b
 
 ### Benchmark: how well does a model run Jarvis?
 
-`tools/bench/bench.js` sends Jarvis's real prompt with 54 test requests (`tools/bench/cases.js`: everyday
-commands, German and mixed speech, follow-ups, stop words, a crisis check) to a model and checks each JSON
+`tools/bench/bench.js` sends Jarvis's real prompt with 60 test requests (`tools/bench/cases.js`: everyday
+commands, commands for your computers, German and mixed speech, follow-ups, stop words, a crisis check) to a model and checks each JSON
 reply: the right action, the right fields, the right language and mixed-language parts. The calendar,
 reminders and weather are made up, so results can be shared.
 
@@ -138,13 +139,61 @@ Results on an AMD Radeon RX 9070 XT (16 GB) with Ollama, December 2026:
 
 | Model | Prompt | Passed | Right action | Avg time per reply |
 |---|---|---|---|---|
-| gemma4:26b | short | 53/54 | 54/54 | 3.3 s |
+| gemma4:26b | short | 59/60 | 60/60 | 3.8 s |
 | gemma4:26b | full | 48/54 | 52/54 | 7.9 s |
 | qwen3-coder:30b | full | 38/54 | 44/54 | 9.4 s |
 | qwen3-coder:30b | short | 37/54 | 44/54 | 4.2 s |
 
+The /54 rows ran before the six computer commands were added.
+
 Claude isn't in the table: the Claude app's Shortcuts action has no API to benchmark against. Results for
 more models are welcome as pull requests (`tools/bench/results/`).
+
+## Control your computers
+
+Jarvis can run a few commands on your computers with the Shortcuts action **Run Script Over SSH**,
+through Tailscale. The phone's SSH key may only run one small script on each computer, which runs a
+command from its `commands` folder by name. Claude picks the name; it can never run anything else.
+
+| Say | Command | Linux | Windows |
+|---|---|---|---|
+| "Shut down the Linux box" / "the Windows box" | `shutdown` (in one minute) | ✓ | ✓ |
+| "Cancel the shutdown" | `cancel-shutdown` | ✓ | ✓ |
+| "Shut down the media server" / "start Jellyfin" | `jellyfin-stop`, `jellyfin-start` | ✓ | |
+| "Scan the Jellyfin libraries" / "rescan" | `jellyfin-scan` | ✓ | |
+| "Update the metadata for the Jellyfin libraries" | `jellyfin-metadata` (fills in what's missing, keeps your edits) | ✓ | |
+| "Super Mario Bros is the wrong movie, it's Gone with the Wind" | `jellyfin-identify` (like Identify in Jellyfin) | ✓ | |
+
+**Setup:**
+
+1. Install Tailscale on each computer and the phone (see [Bring your own model](#bring-your-own-model)).
+2. Get the phone's SSH key: in the Shortcuts app, make a new shortcut, add **Run Script Over SSH**, set
+   Authentication to **SSH Key**, tap the key and share or copy the **public key**. Send it to your computer (e.g. a
+   note to yourself). Jarvis uses the same key. You can delete that shortcut afterwards.
+3. On Linux (Jellyfin running as a systemd service or a Docker container named `jellyfin`):
+   ```
+   git clone https://github.com/davidpridemore/jarvis-shortcut
+   bash jarvis-shortcut/tools/machines/linux/install.sh "ssh-ed25519 AAAA…"
+   ```
+   It copies the scripts to `~/jarvis`, limits the key to them, allows exactly shutdown and Jellyfin
+   start/stop without a password, and asks for a Jellyfin API key (Dashboard → API Keys).
+4. On Windows, in PowerShell **as administrator**:
+   ```
+   powershell -ExecutionPolicy Bypass -File tools\machines\windows\install.ps1 "ssh-ed25519 AAAA…"
+   ```
+   It turns on Windows' OpenSSH Server and lets only Tailscale devices reach SSH and Ollama.
+5. Say a command. The first time Jarvis asks for that computer's login (`user@name`, as printed by the
+   install script) and saves it in `jarvis-machines.txt`, one line per computer:
+   ```
+   linux: you@media-box Jellyfin media server
+   windows: you@gaming-pc
+   ```
+   Claude sees the names and descriptions, never the logins.
+
+To add your own command, put a script in `~/jarvis/commands` (Linux) or
+`C:\ProgramData\jarvis\commands\NAME.ps1` (Windows) that prints one sentence for Jarvis to read
+out, and add its name to the "machine" action in `src/prompt.txt`. A computer that is asleep or off
+can't be reached, and Shortcuts stops Jarvis when the connection fails.
 
 ## Test every action on your phone: Jarvis Test
 
@@ -240,6 +289,7 @@ src/build.js        generates the shortcut (actions, branches, validation, XML p
 src/prompt.txt      instructions sent to Claude (public template)
 src/prompt.lite.txt short version of the prompt for small or rate-limited models
 tools/bench/        benchmark: how well a model runs Jarvis (cases, script, results)
+tools/machines/     scripts that let Jarvis run commands on your Linux and Windows computers
 tools/sign.js       signs a plist through the Cherri Playground
 tools/bplist.js     decodes binary plists, for studying shortcuts others share
 docs/ACTIONS.md     every action, its keys and status

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Lets Jarvis run a few commands on this Linux machine over SSH.
+#   bash install.sh "ssh-ed25519 AAAA... (the public key from the Shortcuts app)"
+# Run it as your normal user, not with sudo. It asks for your password once, to allow shutdown and Jellyfin start/stop.
+set -euo pipefail
+key="${1:-}"
+if [[ ! "$key" =~ ^ssh-(ed25519|rsa)\ [A-Za-z0-9+/=]+ ]]; then
+  echo 'Usage: bash install.sh "ssh-ed25519 AAAA..."  (the public key from the Shortcuts app)'; exit 1
+fi
+[[ $EUID -ne 0 ]] || { echo "Run this as your normal user, without sudo."; exit 1; }
+src="$(cd "$(dirname "$0")" && pwd)"
+dest="$HOME/jarvis"
+
+# 1. the scripts
+mkdir -p "$dest/commands"
+cp "$src/run.sh" "$src/jellyfin.py" "$dest/"
+cp "$src"/commands/* "$dest/commands/"
+chmod 755 "$dest/run.sh" "$dest/jellyfin.py" "$dest"/commands/*
+echo "Scripts copied to $dest"
+
+# 2. the key: it may only run run.sh, nothing else (no shell, no forwarding)
+mkdir -p "$HOME/.ssh"; chmod 700 "$HOME/.ssh"
+touch "$HOME/.ssh/authorized_keys"; chmod 600 "$HOME/.ssh/authorized_keys"
+body="$(awk '{print $2}' <<<"$key")"
+grep -v -F "$body" "$HOME/.ssh/authorized_keys" > "$HOME/.ssh/authorized_keys.new" || true
+echo "command=\"$dest/run.sh\",restrict $key" >> "$HOME/.ssh/authorized_keys.new"
+mv "$HOME/.ssh/authorized_keys.new" "$HOME/.ssh/authorized_keys"
+echo "Key added, limited to $dest/run.sh"
+
+# 3. Jellyfin settings
+runs_as=systemd
+if ! systemctl list-unit-files jellyfin.service >/dev/null 2>&1 && command -v docker >/dev/null && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx jellyfin; then
+  runs_as=docker
+fi
+if [[ ! -f "$dest/jellyfin.env" ]]; then
+  read -rp "Jellyfin address [http://localhost:8096]: " url
+  echo "Make an API key in Jellyfin: Dashboard > API Keys > +, name it Jarvis."
+  read -rsp "Paste the Jellyfin API key (hidden): " jkey; echo
+  umask 077
+  printf 'JELLYFIN_URL=%s\nJELLYFIN_KEY=%s\nJELLYFIN_RUNS_AS=%s\nJELLYFIN_CONTAINER=jellyfin\n' "${url:-http://localhost:8096}" "$jkey" "$runs_as" > "$dest/jellyfin.env"
+  echo "Jellyfin settings saved in $dest/jellyfin.env (runs as: $runs_as)"
+fi
+
+# 4. allow exactly these commands without a password
+rules="$USER ALL=(root) NOPASSWD: /usr/sbin/shutdown -h +1, /usr/sbin/shutdown -c, /usr/bin/systemctl stop jellyfin, /usr/bin/systemctl start jellyfin"
+tmp="$(mktemp)"; echo "$rules" > "$tmp"
+if sudo visudo -cf "$tmp" >/dev/null; then
+  sudo install -m 440 -o root -g root "$tmp" "/etc/sudoers.d/jarvis-$USER"
+  echo "Allowed: shutdown, cancel shutdown, start/stop Jellyfin"
+else
+  echo "Couldn't add the sudo rule; shutdown and Jellyfin start/stop won't work."
+fi
+rm -f "$tmp"
+
+echo
+echo "Done. Test it: SSH_ORIGINAL_COMMAND=list $dest/run.sh"
+echo "On the phone, this machine's address is: $USER@$(hostname)"

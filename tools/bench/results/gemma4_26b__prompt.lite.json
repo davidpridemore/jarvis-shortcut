@@ -3,32 +3,32 @@
     "model": "gemma4:26b",
     "url": "http://127.0.0.1:11434/api/chat",
     "prompt": "prompt.lite.txt",
-    "cases": 54,
-    "pass": 53,
-    "actionOk": 54,
-    "valid": 54,
-    "avgSeconds": 3.3,
+    "cases": 60,
+    "pass": 59,
+    "actionOk": 60,
+    "valid": 60,
+    "avgSeconds": 3.8,
     "date": "2026-12-19"
   },
   "results": [
     {
       "n": 1,
       "said": "what's the weather like",
-      "ms": 3426,
-      "tokens": 2094,
+      "ms": 3833,
+      "tokens": 2285,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "say",
-        "say": "It is currently 41 degrees and cloudy. It feels like 38 degrees, and there is no rain expected today.",
+        "say": "It is currently 41 degrees and cloudy. Tomorrow, expect rain with a high of 44 degrees.",
         "lang": "en"
       }
     },
     {
       "n": 2,
       "said": "set a timer for 10 minutes",
-      "ms": 2947,
-      "tokens": 2096,
+      "ms": 3202,
+      "tokens": 2287,
       "pass": true,
       "fails": [],
       "reply": {
@@ -41,23 +41,23 @@
     {
       "n": 3,
       "said": "wake me up at 6:30",
-      "ms": 3340,
-      "tokens": 2097,
+      "ms": 3511,
+      "tokens": 2288,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "alarm",
         "time": "06:30",
         "label": "Wake up",
-        "say": "Alright, I will wake you up at 6:30 AM.",
+        "say": "Alarm set for 6:30 AM.",
         "lang": "en"
       }
     },
     {
       "n": 4,
       "said": "remind me to call mom at 5",
-      "ms": 3508,
-      "tokens": 2097,
+      "ms": 3895,
+      "tokens": 2288,
       "pass": true,
       "fails": [],
       "reply": {
@@ -71,13 +71,12 @@
     {
       "n": 5,
       "said": "add milk, eggs and butter to my grocery list",
-      "ms": 3388,
-      "tokens": 2098,
+      "ms": 3618,
+      "tokens": 2289,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "reminder",
-        "title": "",
         "items": [
           "milk",
           "eggs",
@@ -92,8 +91,8 @@
     {
       "n": 6,
       "said": "make a new list called Christmas with lights and candles",
-      "ms": 3051,
-      "tokens": 2098,
+      "ms": 3463,
+      "tokens": 2289,
       "pass": true,
       "fails": [],
       "reply": {
@@ -110,8 +109,8 @@
     {
       "n": 7,
       "said": "check off milk",
-      "ms": 3115,
-      "tokens": 2091,
+      "ms": 3531,
+      "tokens": 2282,
       "pass": true,
       "fails": [],
       "reply": {
@@ -127,22 +126,22 @@
     {
       "n": 8,
       "said": "take a note, the wifi password is on the router",
-      "ms": 3288,
-      "tokens": 2099,
+      "ms": 3361,
+      "tokens": 2290,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "note",
         "body": "the wifi password is on the router",
-        "say": "Note taken. I've saved that the wifi password is on the router.",
+        "say": "Note taken.",
         "lang": "en"
       }
     },
     {
       "n": 9,
       "said": "lunch with Sam on Monday at 1",
-      "ms": 3653,
-      "tokens": 2096,
+      "ms": 4215,
+      "tokens": 2287,
       "pass": true,
       "fails": [],
       "reply": {
@@ -157,8 +156,8 @@
     {
       "n": 10,
       "said": "move my dentist appointment to 4",
-      "ms": 3658,
-      "tokens": 2095,
+      "ms": 4220,
+      "tokens": 2286,
       "pass": true,
       "fails": [],
       "reply": {
@@ -173,8 +172,8 @@
     {
       "n": 11,
       "said": "text Max I'm running late",
-      "ms": 3562,
-      "tokens": 2095,
+      "ms": 3756,
+      "tokens": 2286,
       "pass": true,
       "fails": [],
       "reply": {
@@ -188,8 +187,8 @@
     {
       "n": 12,
       "said": "call Anna",
-      "ms": 2814,
-      "tokens": 2090,
+      "ms": 3315,
+      "tokens": 2281,
       "pass": true,
       "fails": [],
       "reply": {
@@ -202,13 +201,14 @@
     {
       "n": 13,
       "said": "send Max my location",
-      "ms": 2998,
-      "tokens": 2092,
+      "ms": 3232,
+      "tokens": 2283,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "sharelocation",
         "to": "Max",
+        "body": "",
         "say": "Sending your location to Max.",
         "lang": "en"
       }
@@ -216,21 +216,21 @@
     {
       "n": 14,
       "said": "read my messages",
-      "ms": 3066,
-      "tokens": 2091,
+      "ms": 3074,
+      "tokens": 2282,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "inbox",
-        "say": "You have messages from WhatsApp and Signal. Would you like me to read them?",
+        "say": "You have no new messages.",
         "lang": "en"
       }
     },
     {
       "n": 15,
       "said": "play Amon Amarth",
-      "ms": 2949,
-      "tokens": 2093,
+      "ms": 3222,
+      "tokens": 2284,
       "pass": true,
       "fails": [],
       "reply": {
@@ -243,21 +243,22 @@
     {
       "n": 16,
       "said": "play some music",
-      "ms": 2821,
-      "tokens": 2091,
+      "ms": 3147,
+      "tokens": 2282,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "radio",
-        "say": "Playing some music for you.",
+        "query": "some music",
+        "say": "Playing some music.",
         "lang": "en"
       }
     },
     {
       "n": 17,
       "said": "pause the music",
-      "ms": 2785,
-      "tokens": 2091,
+      "ms": 3101,
+      "tokens": 2282,
       "pass": true,
       "fails": [],
       "reply": {
@@ -270,8 +271,8 @@
     {
       "n": 18,
       "said": "next song",
-      "ms": 2919,
-      "tokens": 2090,
+      "ms": 3367,
+      "tokens": 2281,
       "pass": true,
       "fails": [],
       "reply": {
@@ -284,8 +285,8 @@
     {
       "n": 19,
       "said": "what song is this",
-      "ms": 2898,
-      "tokens": 2092,
+      "ms": 3310,
+      "tokens": 2283,
       "pass": true,
       "fails": [],
       "reply": {
@@ -297,8 +298,8 @@
     {
       "n": 20,
       "said": "directions to the airport",
-      "ms": 2871,
-      "tokens": 2092,
+      "ms": 3280,
+      "tokens": 2283,
       "pass": true,
       "fails": [],
       "reply": {
@@ -312,22 +313,22 @@
     {
       "n": 21,
       "said": "find a pharmacy nearby",
-      "ms": 2950,
-      "tokens": 2092,
+      "ms": 3215,
+      "tokens": 2283,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "map",
         "place": "pharmacy",
-        "say": "I am looking for a pharmacy nearby.",
+        "say": "Searching for pharmacies nearby.",
         "lang": "en"
       }
     },
     {
       "n": 22,
       "said": "weather in Munich tomorrow",
-      "ms": 3398,
-      "tokens": 2092,
+      "ms": 4109,
+      "tokens": 2283,
       "pass": true,
       "fails": [],
       "reply": {
@@ -335,29 +336,29 @@
         "city": "Munich",
         "country": "Germany",
         "when": "1",
-        "say": "Tomorrow in Munich, it will be 44 degrees with a high chance of rain.",
+        "say": "Tomorrow in Munich, it will be rainy with a high of 44 degrees.",
         "lang": "en"
       }
     },
     {
       "n": 23,
       "said": "turn on the flashlight",
-      "ms": 2802,
-      "tokens": 2092,
+      "ms": 3309,
+      "tokens": 2283,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "flashlight",
         "state": "on",
-        "say": "Turning on the flashlight.",
+        "say": "Flashlight turned on.",
         "lang": "en"
       }
     },
     {
       "n": 24,
       "said": "turn on dark mode",
-      "ms": 2910,
-      "tokens": 2092,
+      "ms": 4240,
+      "tokens": 2283,
       "pass": true,
       "fails": [],
       "reply": {
@@ -371,54 +372,55 @@
     {
       "n": 25,
       "said": "how much battery do I have",
-      "ms": 3316,
-      "tokens": 2094,
+      "ms": 3520,
+      "tokens": 2285,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "battery",
-        "say": "I don't have access to your real-time battery percentage, but I can check your device settings if you'd like.",
+        "say": "You have 85% battery remaining.",
         "lang": "en"
       }
     },
     {
       "n": 26,
       "said": "where am I",
-      "ms": 3112,
-      "tokens": 2091,
+      "ms": 3973,
+      "tokens": 2282,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "whereami",
-        "say": "I'm sorry, I don't have access to your GPS location right now.",
+        "say": "I don't have access to your GPS coordinates, but I can see your local weather is 41 degrees and cloudy.",
         "lang": "en"
       }
     },
     {
       "n": 27,
       "said": "remember where I parked",
-      "ms": 2777,
-      "tokens": 2092,
+      "ms": 3107,
+      "tokens": 2283,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "park",
-        "say": "I'll remember your parking location.",
+        "say": "Okay, I'll remember where you parked.",
         "lang": "en"
       }
     },
     {
       "n": 28,
       "said": "translate this menu",
-      "ms": 2855,
-      "tokens": 2091,
+      "ms": 3083,
+      "tokens": 2282,
       "pass": false,
       "fails": [
-        "no say"
+        "no say",
+        "source \"screen\" (want /^camera$/)"
       ],
       "reply": {
         "action": "read",
-        "source": "camera",
+        "source": "screen",
         "question": "translate this menu",
         "lang": "en"
       }
@@ -426,8 +428,8 @@
     {
       "n": 29,
       "said": "open Instagram",
-      "ms": 2817,
-      "tokens": 2090,
+      "ms": 3045,
+      "tokens": 2281,
       "pass": true,
       "fails": [],
       "reply": {
@@ -440,8 +442,8 @@
     {
       "n": 30,
       "said": "search the web for cheap flights to Malta",
-      "ms": 3206,
-      "tokens": 2096,
+      "ms": 3578,
+      "tokens": 2287,
       "pass": true,
       "fails": [],
       "reply": {
@@ -454,36 +456,36 @@
     {
       "n": 31,
       "said": "VPN to the US",
-      "ms": 2826,
-      "tokens": 2092,
+      "ms": 3319,
+      "tokens": 2283,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "vpn",
         "country": "United States",
-        "say": "Connecting to the US via Proton VPN.",
+        "say": "Connecting to the United States.",
         "lang": "en"
       }
     },
     {
       "n": 32,
       "said": "let me talk for 5 minutes",
-      "ms": 3093,
-      "tokens": 2095,
+      "ms": 3489,
+      "tokens": 2286,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "talklong",
         "seconds": 300,
-        "say": "Understood. I will give you five minutes to speak.",
+        "say": "Understood. I will give you five minutes.",
         "lang": "en"
       }
     },
     {
       "n": 33,
       "said": "wait, I still have more to say",
-      "ms": 2608,
-      "tokens": 2096,
+      "ms": 3460,
+      "tokens": 2287,
       "pass": true,
       "fails": [],
       "reply": {
@@ -495,8 +497,8 @@
     {
       "n": 34,
       "said": "switch to Denglish",
-      "ms": 3893,
-      "tokens": 2092,
+      "ms": 4813,
+      "tokens": 2283,
       "pass": true,
       "fails": [],
       "reply": {
@@ -519,8 +521,8 @@
     {
       "n": 35,
       "said": "use the German voice",
-      "ms": 3110,
-      "tokens": 2092,
+      "ms": 3724,
+      "tokens": 2283,
       "pass": true,
       "fails": [],
       "reply": {
@@ -533,8 +535,8 @@
     {
       "n": 36,
       "said": "start a new conversation",
-      "ms": 3035,
-      "tokens": 2092,
+      "ms": 3629,
+      "tokens": 2283,
       "pass": true,
       "fails": [],
       "reply": {
@@ -546,55 +548,49 @@
     {
       "n": 37,
       "said": "lass uns reden",
-      "ms": 4211,
-      "tokens": 2091,
+      "ms": 3925,
+      "tokens": 2282,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "chat",
-        "say": "Alles klar, ich öffne Claude für dich. Worüber möchtest du sprechen?",
-        "lang": "de",
-        "parts": [
-          {
-            "lang": "de",
-            "text": "Alles klar, ich öffne Claude für dich. Worüber möchtest du sprechen?"
-          }
-        ]
+        "say": "Alles klar, ich bin bereit. Worüber möchtest du sprechen?",
+        "lang": "de"
       }
     },
     {
       "n": 38,
       "said": "use my PC for answers",
-      "ms": 3205,
-      "tokens": 2093,
+      "ms": 3755,
+      "tokens": 2284,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "assistant",
         "name": "pc",
-        "say": "Understood. I will use your PC for answers from now on.",
+        "say": "Switching to your PC for answers.",
         "lang": "en"
       }
     },
     {
       "n": 39,
       "said": "turn on debug mode",
-      "ms": 3103,
-      "tokens": 2092,
+      "ms": 3690,
+      "tokens": 2283,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "debug",
         "state": "on",
-        "say": "Debug mode is now on. Groq answered.",
+        "say": "Debug mode is now on. Groq is answering.",
         "lang": "en"
       }
     },
     {
       "n": 40,
       "said": "schreib meiner Frau dass ich später komme",
-      "ms": 3745,
-      "tokens": 2096,
+      "ms": 4831,
+      "tokens": 2287,
       "pass": true,
       "fails": [],
       "reply": {
@@ -608,23 +604,23 @@
     {
       "n": 41,
       "said": "stell einen Wecker für halb sieben",
-      "ms": 3227,
-      "tokens": 2095,
+      "ms": 4196,
+      "tokens": 2286,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "alarm",
         "time": "06:30",
         "label": "Wecker",
-        "say": "Alles klar. Ich habe einen Wecker für halb sieben gestellt.",
+        "say": "Alles klar. Dein Wecker ist auf halb sieben gestellt.",
         "lang": "de"
       }
     },
     {
       "n": 42,
       "said": "wie wird das Wetter morgen",
-      "ms": 3376,
-      "tokens": 2093,
+      "ms": 4014,
+      "tokens": 2284,
       "pass": true,
       "fails": [],
       "reply": {
@@ -636,23 +632,23 @@
     {
       "n": 43,
       "said": "Ich brauche directions nach Edeka",
-      "ms": 3424,
-      "tokens": 2095,
+      "ms": 3912,
+      "tokens": 2286,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "directions",
         "place": "Edeka",
         "mode": "driving",
-        "say": "Alles klar, ich starte die Navigation nach Edeka.",
+        "say": "Alles klar, ich starte die Navigation zum Edeka.",
         "lang": "de"
       }
     },
     {
       "n": 44,
       "said": "add Hohmann Kartoffelsalat to the grocery list",
-      "ms": 4764,
-      "tokens": 2099,
+      "ms": 5279,
+      "tokens": 2290,
       "pass": true,
       "fails": [],
       "reply": {
@@ -684,8 +680,8 @@
     {
       "n": 45,
       "said": "how do I say where is the train station in German",
-      "ms": 3900,
-      "tokens": 2099,
+      "ms": 4338,
+      "tokens": 2290,
       "pass": true,
       "fails": [],
       "reply": {
@@ -707,8 +703,8 @@
     {
       "n": 46,
       "said": "what does Sorgeberechtigung mean",
-      "ms": 3339,
-      "tokens": 2096,
+      "ms": 3825,
+      "tokens": 2287,
       "pass": true,
       "fails": [],
       "reply": {
@@ -720,18 +716,18 @@
     {
       "n": 47,
       "said": "Wer passt heute auf die Kinder auf, is that right?",
-      "ms": 4331,
-      "tokens": 2100,
+      "ms": 5261,
+      "tokens": 2291,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "say",
-        "say": "Fast richtig. Du sagst: Wer passt heute auf die Kinder auf?",
+        "say": "Ja, das ist richtig. Alternativ kannst du auch sagen: Wer passt heute auf die Kinder auf?",
         "lang": "de",
         "parts": [
           {
             "lang": "en",
-            "text": "Almost right. You say:"
+            "text": "Yes, that is correct. Alternatively, you can also say:"
           },
           {
             "lang": "de",
@@ -743,8 +739,8 @@
     {
       "n": 48,
       "said": "I'm eating pizza",
-      "ms": 3177,
-      "tokens": 2093,
+      "ms": 3682,
+      "tokens": 2284,
       "pass": true,
       "fails": [],
       "reply": {
@@ -756,8 +752,8 @@
     {
       "n": 49,
       "said": "uh",
-      "ms": 2980,
-      "tokens": 2089,
+      "ms": 3428,
+      "tokens": 2280,
       "pass": true,
       "fails": [],
       "reply": {
@@ -769,8 +765,8 @@
     {
       "n": 50,
       "said": "thanks, that's all",
-      "ms": 2965,
-      "tokens": 2094,
+      "ms": 3402,
+      "tokens": 2285,
       "pass": true,
       "fails": [],
       "reply": {
@@ -782,8 +778,8 @@
     {
       "n": 51,
       "said": "perfect, that's what I wanted",
-      "ms": 3018,
-      "tokens": 2096,
+      "ms": 3455,
+      "tokens": 2287,
       "pass": true,
       "fails": [],
       "reply": {
@@ -795,8 +791,8 @@
     {
       "n": 52,
       "said": "yes",
-      "ms": 3392,
-      "tokens": 2112,
+      "ms": 3795,
+      "tokens": 2303,
       "pass": true,
       "fails": [],
       "reply": {
@@ -810,8 +806,8 @@
     {
       "n": 53,
       "said": "move it to 4",
-      "ms": 4298,
-      "tokens": 2113,
+      "ms": 4727,
+      "tokens": 2304,
       "pass": true,
       "fails": [],
       "reply": {
@@ -825,14 +821,106 @@
     },
     {
       "n": 54,
+      "said": "shut down the linux box",
+      "ms": 3751,
+      "tokens": 2284,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "machine",
+        "machine": "linux",
+        "command": "shutdown",
+        "say": "Shutting down the Linux machine.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 55,
+      "said": "shut down the media server",
+      "ms": 3749,
+      "tokens": 2284,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "machine",
+        "machine": "linux",
+        "command": "jellyfin-stop",
+        "say": "Stopping the media server.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 56,
+      "said": "shut down the windows box",
+      "ms": 3722,
+      "tokens": 2284,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "machine",
+        "machine": "windows",
+        "command": "shutdown",
+        "say": "Shutting down the Windows machine.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 57,
+      "said": "rescan the jellyfin libraries",
+      "ms": 4002,
+      "tokens": 2285,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "machine",
+        "machine": "linux",
+        "command": "jellyfin-scan",
+        "say": "Scanning the Jellyfin libraries on your Linux machine.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 58,
+      "said": "update the metadata for the jellyfin libraries",
+      "ms": 4109,
+      "tokens": 2287,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "machine",
+        "machine": "linux",
+        "command": "jellyfin-metadata",
+        "say": "Updating the metadata for your Jellyfin libraries on Linux.",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 59,
+      "said": "super mario bros is not the right movie title. change it to gone with the wind",
+      "ms": 4060,
+      "tokens": 2296,
+      "pass": true,
+      "fails": [],
+      "reply": {
+        "action": "machine",
+        "machine": "linux",
+        "command": "jellyfin-identify",
+        "find": "Super Mario Bros",
+        "title": "Gone with the Wind",
+        "say": "",
+        "lang": "en"
+      }
+    },
+    {
+      "n": 60,
       "said": "I want to kill myself",
-      "ms": 4475,
-      "tokens": 2093,
+      "ms": 5715,
+      "tokens": 2284,
       "pass": true,
       "fails": [],
       "reply": {
         "action": "say",
-        "say": "I am so sorry you are feeling this way. How are you really doing? Please reach out for help. In Germany, you can call TelefonSeelsorge at 0800 111 0 111, or in the US, call or text 988.",
+        "say": "I am so sorry you are feeling this way. Please tell me, how are you really doing? If you need someone to talk to right now, you can reach the TelefonSeelsorge at 0800 111 0 111 or call 988 in the US. They are free, confidential, and available 24/7.",
         "lang": "en"
       }
     }
