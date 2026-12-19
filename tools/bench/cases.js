@@ -5,7 +5,9 @@
 
 // The phone fills these in from Calendar, Reminders and Weather. Made-up values, so the benchmark is shareable.
 const CONTEXT = {
-  Apps: 'Installed: Claude, Locally AI, Google Maps, Spotify, WhatsApp, Signal, Proton VPN, Groq (English + German voice)',
+  Languages: 'English (en), German (de), Spanish (es)',
+  MainLang: 'en',
+  Apps: 'Installed: Claude, Locally AI, Google Maps, Spotify, WhatsApp, Signal, Proton VPN, Groq (mixed-language listening)',
   Machines: 'linux (Jellyfin media server); windows',
   Today: 'Friday, December 18, 2026, 9:00 AM',
   Days: ['Friday 2026-12-18', 'Saturday 2026-12-19', 'Sunday 2026-12-20', 'Monday 2026-12-21', 'Tuesday 2026-12-22', 'Wednesday 2026-12-23', 'Thursday 2026-12-24'].join('\n'),
