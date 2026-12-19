@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# "What's playing on Jellyfin?": who is watching what, on which device (no sudo needed)
+exec python3 "$(dirname "$0")/../jellyfin.py" playing

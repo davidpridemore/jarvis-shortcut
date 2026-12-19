@@ -97,6 +97,41 @@ def identify(arg):
     return "Done. %s is now %s%s." % (item["Name"], best.get("Name", right), ", from %s" % y if y else "")
 
 
+def playing():
+    """What's playing right now: who, what (show and episode), on which device, paused or not."""
+    sessions = [s for s in api("GET", "/Sessions", {"activeWithinSeconds": "900"}) or [] if s.get("NowPlayingItem")]
+    if not sessions:
+        return "Nothing is playing on Jellyfin."
+    parts = []
+    for s in sessions[:4]:
+        it = s["NowPlayingItem"]
+        if it.get("SeriesName"):
+            what = it["SeriesName"]
+            if it.get("ParentIndexNumber") is not None and it.get("IndexNumber") is not None:
+                what += ", season %d episode %d" % (it["ParentIndexNumber"], it["IndexNumber"])
+            if it.get("Name"):
+                what += ", " + it["Name"]
+        else:
+            what = it.get("Name", "something")
+            if it.get("ProductionYear"):
+                what += " (%d)" % it["ProductionYear"]
+        who = s.get("UserName") or "Someone"
+        where = s.get("DeviceName") or s.get("Client") or ""
+        paused = (s.get("PlayState") or {}).get("IsPaused")
+        line = "%s is %s %s" % (who, "paused on" if paused else "watching", what)
+        if where:
+            line += " on " + where
+        pos, total = (s.get("PlayState") or {}).get("PositionTicks"), it.get("RunTimeTicks")
+        if pos and total:
+            left = int((total - pos) / 600000000)
+            if left > 0:
+                line += ", %d minutes left" % left
+        parts.append(line + ".")
+    if len(sessions) > 4:
+        parts.append("And %d more." % (len(sessions) - 4))
+    return " ".join(parts)
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     arg = sys.argv[2] if len(sys.argv) > 2 else ""
@@ -109,6 +144,8 @@ def main():
             print(metadata())
         elif cmd == "identify":
             print(identify(arg))
+        elif cmd == "playing":
+            print(playing())
         else:
             print("Unknown Jellyfin command.")
     except urllib.error.HTTPError as e:

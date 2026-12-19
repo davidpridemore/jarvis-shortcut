@@ -165,6 +165,7 @@ command from its `commands` folder by name. Claude picks the name; it can never 
 | "Shut down the media server" / "start Jellyfin" | `jellyfin-stop`, `jellyfin-start` | ✓ | |
 | "Scan the Jellyfin libraries" / "rescan" | `jellyfin-scan` | ✓ | |
 | "Update the metadata for the Jellyfin libraries" | `jellyfin-metadata` (fills in what's missing, keeps your edits) | ✓ | |
+| "What's playing on Jellyfin?" / "is anyone watching?" | `jellyfin-playing` (who, what, on which device, time left) | ✓ | |
 | "Super Mario Bros is the wrong movie, it's Gone with the Wind" | `jellyfin-identify` (like Identify in Jellyfin) | ✓ | |
 | "Send my last 5 photos to the Windows box" / "let me pick photos to send to Linux" | `save-photos` (originals, one at a time) | ✓ | ✓ |
 | "Is everything OK?" / "how's the Windows box?" | `status` (the media server unless you name a computer; see below) | ✓ | ✓ |
