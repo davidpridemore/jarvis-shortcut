@@ -20,6 +20,9 @@ icacls $dest /inheritance:r /grant "${admins}:(OI)(CI)F" "${system}:(OI)(CI)F" "
 # 1b. nightly update as a scheduled task: new and changed commands arrive without running this again
 $url = try { git -C $PSScriptRoot remote get-url origin } catch { $null }
 if ($url -like 'https://*') { Set-Content (Join-Path $dest 'update.env') "REPO_URL=$url" -Encoding ascii }
+# only releases signed with this key are used; kept here, so a change on GitHub can't swap it
+$signers = Join-Path $dest 'allowed_signers'
+if (-not (Test-Path $signers)) { Copy-Item (Join-Path (Split-Path $PSScriptRoot) 'allowed_signers') $signers }
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + (Join-Path $dest 'update.ps1') + '"')
 $trigger = New-ScheduledTaskTrigger -Daily -At 4:17am
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)

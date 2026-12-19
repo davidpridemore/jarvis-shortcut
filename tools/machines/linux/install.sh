@@ -62,6 +62,8 @@ rm -f "$tmp"
 # 6. nightly update: new and changed commands arrive without running this again
 url="$(git -C "$src" remote get-url origin 2>/dev/null || true)"
 [[ "$url" == https://* ]] && printf 'REPO_URL=%s\n' "$url" > "$dest/update.env"
+# only releases signed with this key are used; kept here, so a change on GitHub can't swap it
+[[ -s "$dest/allowed_signers" ]] || cp "$(dirname "$src")/allowed_signers" "$dest/allowed_signers"
 mkdir -p "$HOME/.local/state"
 log="$HOME/.local/state/jarvis-update.log"
 { crontab -l 2>/dev/null | grep -v -F "$dest/update.sh" || true
