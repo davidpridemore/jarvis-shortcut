@@ -274,6 +274,16 @@ pcField('url', 'PcUrl'); pcField('model', 'PcModel'); pcField('key', 'PcKey'); p
 const dbU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-debug.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: dbU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(dbU, 'File'))), WFVariableName: 'Debug' });
 
+// your computers for the "machine" action (jarvis-machines.txt), one per line: name: user@host description
+//   linux: david@media-box Jellyfin media server
+// the AI only sees the names and descriptions, not the logins
+const mcU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-machines.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: mcU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(mcU, 'File'))), WFVariableName: 'MachCfg' });
+const mdU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(variable('MachCfg'))), WFReplaceTextFind: '(?m)^([^:\\n]+):[ \\t]*\\S+[ \\t]+(\\S.*?)[ \\t]*$', WFReplaceTextReplace: '$1 ($2)', WFReplaceTextRegularExpression: true, UUID: mdU });
+const mnU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(mdU, 'Updated Text')), WFReplaceTextFind: '(?m):[ \\t]*\\S+', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: mnU });
+const mn2U = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(mnU, 'Updated Text')), WFReplaceTextFind: '\\s*\\n\\s*(?=\\S)', WFReplaceTextReplace: '; ', WFReplaceTextRegularExpression: true, UUID: mn2U });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(mn2U, 'Updated Text')), WFVariableName: 'Machines' });
+
 // Inside the main Repeat loop, a nested Repeat with Each names its item "Repeat Item 2" ("Repeat Item" would be the last item of an earlier loop).
 // ---------- LOOP ----------
 const loopG = U();
@@ -379,7 +389,7 @@ if (TEST) {
 const promptFile = fs.existsSync(path.join(__dirname, 'prompt.local.txt')) ? 'prompt.local.txt' : 'prompt.txt';
 console.log('prompt: src/' + promptFile);
 const PROMPT = fs.readFileSync(path.join(__dirname, promptFile), 'utf8').replace(/\r\n/g, '\n').trimEnd();
-const vars = { Apps: variable('Apps'), Today: TODAY, Days: DAYS, Events: EVENTS, Reminders: REMINDERS, Lists: LISTS, WeatherNow: WEATHER_NOW, Forecast: FORECAST, History: variable('History'), Dictated: DICTATED };
+const vars = { Apps: variable('Apps'), Machines: variable('Machines'), Today: TODAY, Days: DAYS, Events: EVENTS, Reminders: REMINDERS, Lists: LISTS, WeatherNow: WEATHER_NOW, Forecast: FORECAST, History: variable('History'), Dictated: DICTATED };
 const parts = PROMPT.split(/\[(\w+)\]/).map((p, i) => (i % 2 ? vars[p] || (() => { throw new Error('unknown var ' + p); })() : p));
 const promptT = text(...parts);
 
@@ -1088,6 +1098,35 @@ g = ifStart(ACTION, IS, 'debug');
 const dbT = text(D('state'));
 act('is.workflow.actions.setvariable', { WFInput: attach(dbT), WFVariableName: 'Debug' });
 act('is.workflow.actions.documentpicker.save', { WFInput: attach(dbT), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-debug.txt' });
+ifEnd(g);
+
+// machine: run a command on one of my computers over SSH (tools/machines). The key there may only run run.sh / run.ps1,
+// which runs a script from its commands folder by name; the argument goes as base64 so it is never parsed as code
+g = ifStart(ACTION, IS, 'machine');
+const mLgU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: tok(text('(?im)(?<=^', D('machine'), ':[ \\t]{0,9})\\S+')), text: tok(text(variable('MachCfg'))), WFMatchTextCaseSensitive: false, UUID: mLgU });
+const mlfU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(mLgU, 'Matches')), WFItemSpecifier: 'First Item', UUID: mlfU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(mlfU, 'Item from List')), WFVariableName: 'MachLogin' });
+const gNoM = ifStart(variable('MachLogin'), NO_VALUE);
+const mAskU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: tok(text('SSH login for ', D('machine'), ' (user@host, the name Tailscale shows)')), WFAskActionDefaultAnswer: tok(text('user@', D('machine'))), WFInputType: 'Text', UUID: mAskU });
+const mJfU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^jellyfin', text: tok(text(D('command'))), WFMatchTextCaseSensitive: false, UUID: mJfU });
+const gMj = ifStart(out(mJfU, 'Matches'), HAS_VALUE);
+act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-machines.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text(D('machine'), ': ', out(mAskU, 'Provided Input'), ' Jellyfin media server\n')) });
+ifElse(gMj);
+act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-machines.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text(D('machine'), ': ', out(mAskU, 'Provided Input'), '\n')) });
+ifEnd(gMj);
+act('is.workflow.actions.setvariable', { WFInput: attach(out(mAskU, 'Provided Input')), WFVariableName: 'MachLogin' });
+ifEnd(gNoM);
+const mUsrU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[^@]+(?=@)', text: tok(text(variable('MachLogin'))), WFMatchTextCaseSensitive: false, UUID: mUsrU });
+const mHstU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?<=@)\\S+', text: tok(text(variable('MachLogin'))), WFMatchTextCaseSensitive: false, UUID: mHstU });
+const mB64U = U(); act('is.workflow.actions.base64encode', { WFInput: attach(text(D('find'), '\n', D('title'), '\n', D('year'))), WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None', UUID: mB64U });
+const msshU = U(); act('is.workflow.actions.runsshscript', {
+  WFSSHScript: tok(text(D('command'), ' ', out(mB64U, 'Base64 Encoded'))),
+  WFSSHHost: tok(text(out(mHstU, 'Matches'))), WFSSHPort: '22', WFSSHUser: tok(text(out(mUsrU, 'Matches'))),
+  WFSSHAuthenticationType: 'SSH Key', UUID: msshU });
+const mOutU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(text(out(msshU, 'Shell Script Result'))), WFMatchTextCaseSensitive: false, UUID: mOutU });
+const gMo = ifStart(out(mOutU, 'Matches'), HAS_VALUE);
+speak(out(msshU, 'Shell Script Result'), 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gMo);
 ifEnd(g);
 
 // newlist: create a Reminders list (Reminders' own Create List action, iOS 18+), optionally with first items

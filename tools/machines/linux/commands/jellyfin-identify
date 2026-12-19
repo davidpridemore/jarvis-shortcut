@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# argument: three lines: the title as it is now, the right title, the year (may be empty)
+exec python3 "$(dirname "$0")/../jellyfin.py" identify "${1:-}"

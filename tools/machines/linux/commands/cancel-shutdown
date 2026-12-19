@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+if sudo -n /usr/sbin/shutdown -c 2>/dev/null; then echo "Shutdown cancelled."; else echo "I couldn't cancel the shutdown."; fi
