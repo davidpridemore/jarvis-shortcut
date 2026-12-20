@@ -1278,14 +1278,18 @@ const SB = text(variable('Repeat Item 2'));
 // for the debug view: the last piece and what was taken from it
 const sdbU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,300}', text: tok(SB), WFMatchTextCaseSensitive: false, UUID: sdbU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(sdbU, 'Matches'))), WFVariableName: 'SDbgPiece' });
-act('is.workflow.actions.setvariable', { WFInput: attach(text('(no uddg)')), WFVariableName: 'SDbgUrl' });
-const gSu = ifStart(SB, CONTAINS, 'uddg=');
-const suRaw = rx(SB, '(?s)^.*?uddg=([^&"]+).*$', '$1');
-const sduU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,200}', text: tok(text(suRaw)), WFMatchTextCaseSensitive: false, UUID: sduU });
-act('is.workflow.actions.setvariable', { WFInput: attach(text(out(sduU, 'Matches'))), WFVariableName: 'SDbgUrl' });
-const gSad = ifStart(text(suRaw), CONTAINS, 'duckduckgo.com');
-ifElse(gSad);
+// the result link: DuckDuckGo sends either its redirect (//duckduckgo.com/l/?uddg=<encoded url>&amp;rut=...)
+// or, to some phones, the target itself (https://...). Ads point to duckduckgo.com/y.js and are skipped.
+const suHref = rx(SB, '(?s)^.*?result__a" href="([^"]*)".*$', '$1');
+act('is.workflow.actions.setvariable', { WFInput: attach(text(rx(text(suHref), '&amp;', '&'))), WFVariableName: 'SUrl' });
+const gSu = ifStart(text(suHref), CONTAINS, 'uddg=');
+const suRaw = rx(text(suHref), '(?s)^.*?uddg=([^&"]+).*$', '$1');
 const sudU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(suRaw), WFEncodeMode: 'Decode', UUID: sudU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(sudU, 'URL Encoded Text'))), WFVariableName: 'SUrl' });
+ifEnd(gSu);
+act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('SUrl'))), WFVariableName: 'SDbgUrl' });
+const suOkU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^https?://(?![^/]*duckduckgo\\.com)', text: tok(text(variable('SUrl'))), WFMatchTextCaseSensitive: false, UUID: suOkU });
+const gSad = ifStart(out(suOkU, 'Matches'), HAS_VALUE);
 const sTitle = rx(plain(rx(SB, '(?s)^.*?result__a" href="[^"]*">(.*?)</a>.*$', '$1')), '[\\[\\]\\t\\n]', ' ');
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SSnip' });
 const gSn = ifStart(SB, CONTAINS, 'result__snippet');
@@ -1294,10 +1298,9 @@ ifEnd(gSn);
 const scU = U(); act('is.workflow.actions.math', { WFInput: tok(text(variable('SCount'))), WFMathOperation: '+', WFMathOperand: 1, UUID: scU });
 const SN = out(scU, 'Calculation Result');
 act('is.workflow.actions.setvariable', { WFInput: attach(text(SN)), WFVariableName: 'SCount' });
-act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('SLinks'), SN, '\t', out(sudU, 'URL Encoded Text'), '\t', sTitle, '\n')), WFVariableName: 'SLinks' });
-act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('SFound'), '[', SN, '] ', sTitle, ' (', out(sudU, 'URL Encoded Text'), ')\n', variable('SSnip'), '\n\n')), WFVariableName: 'SFound' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('SLinks'), SN, '\t', variable('SUrl'), '\t', sTitle, '\n')), WFVariableName: 'SLinks' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('SFound'), '[', SN, '] ', sTitle, ' (', variable('SUrl'), ')\n', variable('SSnip'), '\n\n')), WFVariableName: 'SFound' });
 ifEnd(gSad);
-ifEnd(gSu);
 eachEnd(sg);
 const sLogU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,1500}', text: tok(SRAW), WFMatchTextCaseSensitive: false, UUID: sLogU });
 // debug mode: show what came back, raw, so a blocked or changed page can be seen on the phone
