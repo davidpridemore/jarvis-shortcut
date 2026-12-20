@@ -452,6 +452,15 @@ On the first run (and whenever you say **"setup"**) Jarvis asks which languages 
 
 **Mixed speech (Groq).** For Denglish, Spanglish or any mix of your languages, tick **Groq** in setup and paste a free API key: sign in at [console.groq.com](https://console.groq.com), open **API Keys**, tap **Create API Key** and copy it. You only do this once; the key is stored only in your Shortcuts folder (jarvis-groq.txt). Then say **"Denglish"**, **"Spanglish"** or **"mixed"**: Jarvis records 15 seconds per command (if you say nothing, it ends) and Groq's free Whisper large-v3 transcribes any mix of your languages. Say a single language ("English", "Deutsch") to switch back to dictation. If Groq fails, Jarvis falls back to dictation. (Groq, with a q, is an AI hosting company, unrelated to xAI's Grok.)
 
+**Mixed speech on the phone (no cloud).** Instead of Groq, a speech-to-text app on the iPhone can transcribe, so the recording never leaves the phone. Any app with a Shortcuts action that turns an audio file into text works, for example [Whisper Notes](https://whispernotes.app/) ("Transcribe Audio File", on-device Whisper and Parakeet models, one-time purchase). Make a small shortcut for it once:
+
+1. In Shortcuts, tap **+**, name the shortcut exactly **Jarvis Transcribe**.
+2. Add the app's transcribe action (Whisper Notes: **Transcribe Audio File**) and set its input to **Shortcut Input**. Turn timestamps off.
+3. Add **Stop and Output** with the transcribed text. In the shortcut's details, let it receive **Audio** (or Any) input.
+4. Run Jarvis, say **"setup"** and tick **Jarvis Transcribe**.
+
+From then on Jarvis records 15 seconds per command (tap stop to finish sooner) and hands the audio to Jarvis Transcribe. It is used instead of Groq when both are ticked. Say a single language ("English", "Deutsch") to switch back to Apple dictation, and "mixed" to go back.
+
 **Voices.** Replies are read by the voice of their language. Mixed answers (say, an English explanation with German examples) are read piece by piece, each in its own voice. Say **"use the German voice"** to have one voice read everything, so English sounds German-accented and German is pronounced right; **"normal voices"** switches back (saved in jarvis-voice.txt). For more natural voices, download them in iPhone Settings → Accessibility → Spoken Content → Voices.
 
 ## Reading your text messages (Jarvis Inbox)

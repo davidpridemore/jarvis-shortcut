@@ -264,7 +264,7 @@ const hfU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath:
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(hfU, 'File'))), WFVariableName: 'History' });
 
 // which optional apps are installed: asked once, saved in the Shortcuts folder as jarvis-apps.txt
-const APP_CHOICES = ['Claude', 'Locally AI', 'Google Maps', 'Spotify', 'WhatsApp', 'Signal', 'Proton VPN', 'Groq (mixed-language listening)'];
+const APP_CHOICES = ['Claude', 'Locally AI', 'Google Maps', 'Spotify', 'WhatsApp', 'Signal', 'Proton VPN', 'Groq (mixed-language listening)', 'Jarvis Transcribe (mixed-language listening on the phone)'];
 function setupApps() {
   const lU = U(); act('is.workflow.actions.list', { WFItems: APP_CHOICES, UUID: lU });
   const chU = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(out(lU, 'List')), WFChooseFromListActionPrompt: 'Jarvis setup: which of these apps do you have?', WFChooseFromListActionSelectMultiple: true, UUID: chU });
@@ -331,6 +331,10 @@ act('is.workflow.actions.setvariable', { WFInput: attach(text(out(lgU, 'File')))
 const lsChk = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\w', text: tok(text(variable('Listen'))), WFMatchTextCaseSensitive: false, UUID: lsChk });
 g = ifStart(out(lsChk, 'Matches'), NO_VALUE);
 act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('MainLang'))), WFVariableName: 'Listen' });
+// with Jarvis Transcribe (Whisper on the phone) mixed listening is the default: Apple dictation hears one language only
+const gJtDef = ifStart(text(variable('Apps')), CONTAINS, 'Jarvis Transcribe');
+act('is.workflow.actions.setvariable', { WFInput: attach(text('mix')), WFVariableName: 'Listen' });
+ifEnd(gJtDef);
 ifEnd(g);
 
 // main assistant: "claude" (default) or "locally", saved in jarvis-ai.txt
@@ -563,16 +567,31 @@ if (TEST) {
   ifEnd(gOk);
   ifEnd(gSil);
   };
+  // mixed listening on the phone: record, then hand the audio to your own shortcut "Jarvis Transcribe", which runs an
+  // on-device speech-to-text app (for example Whisper Notes' "Transcribe Audio File" action) and outputs the text.
+  // Nothing leaves the phone. Ticked as "Jarvis Transcribe" in setup; used instead of Groq.
+  const localListen = (secs) => {
+  const recU = U(); act('is.workflow.actions.recordaudio', { WFRecordingCompression: 'Normal', WFRecordingStart: 'Immediately', WFRecordingEnd: 'After Time', WFRecordingTimeInterval: { Value: { Unit: 'sec', Magnitude: secs }, WFSerializationType: 'WFQuantityFieldValue' }, UUID: recU });
+  const rwU = U(); act('is.workflow.actions.runworkflow', { WFWorkflow: { isSelf: false, workflowName: 'Jarvis Transcribe' }, WFWorkflowName: 'Jarvis Transcribe', WFShowWorkflow: false, WFInput: attach(out(recU, 'Recorded Audio')), UUID: rwU });
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(out(rwU, 'Shortcut Result'))), WFVariableName: 'Heard' });
+  };
+  const mixedListen = (secs) => {
+  const gJt = ifStart(text(variable('Apps')), CONTAINS, 'Jarvis Transcribe');
+  localListen(secs);
+  ifElse(gJt);
+  groqListen(secs);
+  ifEnd(gJt);
+  };
   // "let me talk for 5 minutes": the next recording runs for RecSecs seconds (tap stop to finish early), then RecSecs is cleared
   const rsU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^\\d+$', text: tok(text(variable('RecSecs'))), WFMatchTextCaseSensitive: false, UUID: rsU });
   // dictation runs in one place below (it has a branch per language): DoDictate asks for it
   act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'DoDictate' });
   const gLong = ifStart(out(rsU, 'Matches'), HAS_VALUE);
-  groqListen(variable('RecSecs'));
+  mixedListen(variable('RecSecs'));
   act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'RecSecs' });
   ifElse(gLong);
   const gGq = ifStart(text(variable('Listen')), IS, 'mix');
-  groqListen('15');
+  mixedListen('15');
   ifElse(gGq);
   act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'DoDictate' });
   ifEnd(gGq);
@@ -769,6 +788,10 @@ setupApps(); setupLanguages(); loadLanguages();
 // start listening in the (new) main language
 act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('MainLang'))), WFVariableName: 'Listen' });
 act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(variable('MainLang'))), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
+const gJtSet = ifStart(text(variable('Apps')), CONTAINS, 'Jarvis Transcribe');
+act('is.workflow.actions.setvariable', { WFInput: attach(text('mix')), WFVariableName: 'Listen' });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(text('mix')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
+ifEnd(gJtSet);
 speak('Saved.', 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(g);
 
@@ -1504,12 +1527,19 @@ ifEnd(g);
 // listen: switch how Jarvis listens: a language code (Apple dictation) or "mix" (mixed speech via Groq)
 g = ifStart(ACTION, IS, 'listen');
 const gLm = ifStart(text(D('mode')), IS, 'mix');
+act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'CanMix' });
 const gLg = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
+act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'CanMix' });
+ifEnd(gLg);
+const gLj = ifStart(text(variable('Apps')), CONTAINS, 'Jarvis Transcribe');
+act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'CanMix' });
+ifEnd(gLj);
+const gLcm = ifStart(text(variable('CanMix')), IS, 'yes');
 act('is.workflow.actions.setvariable', { WFInput: attach(text('mix')), WFVariableName: 'Listen' });
 act('is.workflow.actions.documentpicker.save', { WFInput: attach(text('mix')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
-ifElse(gLg);
-speak('Mixed-language listening needs Groq. Say setup and tick Groq.', 'en-US', 'com.apple.siri.natural.simone');
-ifEnd(gLg);
+ifElse(gLcm);
+speak('Mixed-language listening needs Groq or Jarvis Transcribe. Say setup and tick one.', 'en-US', 'com.apple.siri.natural.simone');
+ifEnd(gLcm);
 ifElse(gLm);
 const lmT = text(D('mode'));
 act('is.workflow.actions.setvariable', { WFInput: attach(lmT), WFVariableName: 'Listen' });
