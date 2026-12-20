@@ -853,9 +853,13 @@ ifEnd(gPt);
 // debug mode ("debug on"): name the AI that answered
 if (!TEST) {
   const gDbg = ifStart(text(variable('Debug')), IS, 'on');
+  // not on the "debug off" reply itself (the switch happens after this)
+  const gDbA = ifStart(ACTION, IS, 'debug');
+  ifElse(gDbA);
   const gBr = ifStart(variable('Brain'), HAS_VALUE);
   speak(text('Answered by ', variable('Brain'), '.'), 'en-US', 'com.apple.siri.natural.simone');
   ifEnd(gBr);
+  ifEnd(gDbA);
   ifEnd(gDbg);
 }
 const gMx = ifStart(text(variable('Listen')), IS, 'mix');
