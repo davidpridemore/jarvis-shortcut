@@ -1436,7 +1436,9 @@ if (fs.existsSync(fzSeedFile)) {
 }
 // no settings yet (public builds, or a phone set up before this): ask once whether there's a FRITZ!Box at all,
 // so people without one never send a wake request to an address that isn't there
-const gFzAsk = ifStart(text(variable('FritzCfg')), NO_VALUE);
+// (an empty Text still counts as a value in Shortcuts, so test a match instead)
+const fzHasU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(text(variable('FritzCfg'))), WFMatchTextCaseSensitive: false, UUID: fzHasU });
+const gFzAsk = ifStart(out(fzHasU, 'Matches'), NO_VALUE);
 const fzQL = U(); act('is.workflow.actions.list', { WFItems: ['Through my FRITZ!Box', 'Through another computer of mine'], UUID: fzQL });
 const fzQC = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(out(fzQL, 'List')), WFChooseFromListActionPrompt: 'How should Jarvis wake your computers?', UUID: fzQC });
 const gFzYes = ifStart(text(out(fzQC, 'Chosen Item')), CONTAINS, 'FRITZ');
