@@ -1271,10 +1271,18 @@ const s6U = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(ou
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SLinks' });
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SFound' });
 act('is.workflow.actions.setvariable', { WFInput: attach(text('0')), WFVariableName: 'SCount' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text('(loop never ran)')), WFVariableName: 'SDbgPiece' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SDbgUrl' });
 const sg = eachStart(out(s6U, 'Items'));
 const SB = text(variable('Repeat Item 2'));
+// for the debug view: the last piece and what was taken from it
+const sdbU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,300}', text: tok(SB), WFMatchTextCaseSensitive: false, UUID: sdbU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(sdbU, 'Matches'))), WFVariableName: 'SDbgPiece' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text('(no uddg)')), WFVariableName: 'SDbgUrl' });
 const gSu = ifStart(SB, CONTAINS, 'uddg=');
 const suRaw = rx(SB, '(?s)^.*?uddg=([^&"]+).*$', '$1');
+const sduU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,200}', text: tok(text(suRaw)), WFMatchTextCaseSensitive: false, UUID: sduU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(sduU, 'Matches'))), WFVariableName: 'SDbgUrl' });
 const gSad = ifStart(text(suRaw), CONTAINS, 'duckduckgo.com');
 ifElse(gSad);
 const sudU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(suRaw), WFEncodeMode: 'Decode', UUID: sudU });
@@ -1295,7 +1303,8 @@ const sLogU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '
 // debug mode: show what came back, raw, so a blocked or changed page can be seen on the phone
 const gSdbg = ifStart(text(variable('Debug')), IS, 'on');
 const sCntU = U(); act('is.workflow.actions.count', { WFCountType: 'Items', Input: attach(out(sbU, 'Matches')), UUID: sCntU });
-act('is.workflow.actions.showresult', { Text: tok(text('Search debug\nResults read: ', variable('SCount'), '\nPieces matched: ', out(sCntU, 'Count'), '\n\nFirst 1500 characters DuckDuckGo sent:\n', out(sLogU, 'Matches'))) });
+const sCnt6U = U(); act('is.workflow.actions.count', { WFCountType: 'Items', Input: attach(out(s6U, 'Item from List')), UUID: sCnt6U });
+act('is.workflow.actions.showresult', { Text: tok(text('Search debug\nResults read: ', variable('SCount'), '\nPieces matched: ', out(sCntU, 'Count'), '\nPieces looped: ', out(sCnt6U, 'Count'), '\n\nLast piece:\n', variable('SDbgPiece'), '\n\nURL taken from it:\n', variable('SDbgUrl'), '\n\nFirst 1500 characters DuckDuckGo sent:\n', out(sLogU, 'Matches'))) });
 ifEnd(gSdbg);
 const sHasU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(text(variable('SLinks'))), WFMatchTextCaseSensitive: false, UUID: sHasU });
 const gSno = ifStart(out(sHasU, 'Matches'), NO_VALUE);
