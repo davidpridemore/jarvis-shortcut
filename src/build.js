@@ -1649,6 +1649,16 @@ if (fs.existsSync(fzSeedFile)) {
     act('is.workflow.actions.setvariable', { WFInput: attach(text(seed)), WFVariableName: 'FritzCfg' });
     act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(seed, '\n')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-fritz.txt' });
     ifEnd(gFzSeed);
+    // a computer added to the seed later (name=MAC) is added to the phone's file once
+    for (const line of seed.split('\n')) {
+      const m = line.match(/^([^=:\s]+)\s*=/);
+      if (!m) continue;
+      const gFzLine = ifStart(text(variable('FritzCfg')), CONTAINS, m[1] + '=');
+      ifElse(gFzLine);
+      act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('FritzCfg'), '\n', line)), WFVariableName: 'FritzCfg' });
+      act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(variable('FritzCfg'), '\n')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-fritz.txt' });
+      ifEnd(gFzLine);
+    }
   }
 }
 // no settings yet (public builds, or a phone set up before this): ask once whether there's a FRITZ!Box at all,
