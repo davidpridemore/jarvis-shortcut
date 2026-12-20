@@ -1254,7 +1254,10 @@ const sdU = U(); act('is.workflow.actions.downloadurl', {
   WFHTTPHeaders: dictField([['User-Agent', tok(SEARCH_UA)], ['Accept-Language', tok(D('lang'), ',en;q=0.5')]]),
   ShowWhenRun: false, UUID: sdU });
 // one piece per result, from its title link to the next one; the first 6 (ads are skipped below)
-const sbU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?s)result__a" href=.*?(?=result__a" href=|class="nav-link|\\z)', text: tok(text(out(sdU, 'Contents of URL'))), WFMatchTextCaseSensitive: false, UUID: sbU });
+// as a web page, Shortcuts turns the download into rendered text (no HTML left to read); named .txt it stays the HTML source
+const snU = U(); act('is.workflow.actions.setitemname', { WFInput: attach(out(sdU, 'Contents of URL')), WFName: 'results.txt', UUID: snU });
+const SRAW = text(out(snU, 'Renamed Item'));
+const sbU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?s)result__a" href=.*?(?=result__a" href=|class="nav-link|\\z)', text: tok(SRAW), WFMatchTextCaseSensitive: false, UUID: sbU });
 const s6U = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(sbU, 'Matches')), WFItemSpecifier: 'Items in Range', WFItemRangeStart: 1, WFItemRangeEnd: 6, UUID: s6U });
 // SLinks: one line per result, "N<tab>url<tab>title"; SFound: the numbered results for the model
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SLinks' });
@@ -1284,6 +1287,9 @@ const sHasU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '
 const gSno = ifStart(out(sHasU, 'Matches'), NO_VALUE);
 // no results (DuckDuckGo blocked the request or changed its page): show them in Safari instead
 speakAs(text("I couldn't read the results, so I'm opening them in Safari."));
+// log the start of what came back, to see why (a blocked request, or a changed page)
+const sLogU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,1500}', text: tok(SRAW), WFMatchTextCaseSensitive: false, UUID: sLogU });
+act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-log.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | search got no results for ', D('query'), ':\n', out(sLogU, 'Matches'), '\n')) });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' (Opened the search for ', D('query'), ' in Safari)')), WFVariableName: 'Said' });
 recordHistory();
 act('is.workflow.actions.openurl', { WFInput: tok('https://duckduckgo.com/?q=', out(sqU, 'URL Encoded Text')) });
