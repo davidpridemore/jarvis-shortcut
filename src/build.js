@@ -650,7 +650,7 @@ act('is.workflow.actions.setvariable', { WFInput: attach(text('{"action":"setup"
 act('is.workflow.actions.setvariable', { WFInput: attach(text('Jarvis (setup)')), WFVariableName: 'Brain' });
 ifEnd(gSu);
 // same for switching to mixed listening ("mixed", "Denglish", "Spanglish")
-const mxU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*((jarvis|hey jarvis)\\W+)?(mixed|mix|mixed mode|denglish|spanglish|gemischt)\\W*$', text: tok(text(DICTATED)), WFMatchTextCaseSensitive: false, UUID: mxU });
+const mxU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*((jarvis|hey jarvis)\\W+)?(mixed|mix|mixed mode|denglish|danish|dänisch|dinglish|spanglish|gemischt)\\W*$', text: tok(text(DICTATED)), WFMatchTextCaseSensitive: false, UUID: mxU });
 const gMxQ = ifStart(out(mxU, 'Matches'), HAS_VALUE);
 act('is.workflow.actions.setvariable', { WFInput: attach(text('{"action":"listen","mode":"mix","say":"Mixed listening is on.","lang":"en"}')), WFVariableName: 'Reply' });
 act('is.workflow.actions.setvariable', { WFInput: attach(text('Jarvis (listen)')), WFVariableName: 'Brain' });
