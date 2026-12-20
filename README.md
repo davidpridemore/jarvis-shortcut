@@ -29,7 +29,7 @@ The shortcut is generated from code (`src/build.js`), so it can be built and sig
 | Music | "Play Amon Amarth" (Spotify), "Pause", "Next song", "What song is this?" (Shazam) |
 | Phone settings | Flashlight, volume, brightness, Do Not Disturb, Wi-Fi, Bluetooth, Low Power Mode, battery level |
 | Camera & screen | "What is this?" (Claude camera), "Read this sign", "Translate this menu", "Summarize my screen" |
-| Apps & web | "Open Instagram", "Search the web for…" |
+| Apps & web | "Open Instagram", "When does the pharmacy close?", "Look up…" (searches on the phone, the on-device model answers and shows the best links: [details](docs/ACTIONS.md)) |
 | Your own AI | "Use my PC" (your own model, e.g. Ollama), "Use Groq", "Debug mode on" ([details](#bring-your-own-model)) |
 | Your computers | "Shut down the Linux box", "Scan the Jellyfin libraries", "Send my last 5 photos to Linux", "Super Mario Bros is the wrong movie, it's Gone with the Wind" ([details](#control-your-computers)) |
 
