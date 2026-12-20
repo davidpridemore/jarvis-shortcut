@@ -1434,6 +1434,18 @@ if (fs.existsSync(fzSeedFile)) {
     ifEnd(gFzSeed);
   }
 }
+// no settings yet (public builds, or a phone set up before this): ask once whether there's a FRITZ!Box at all,
+// so people without one never send a wake request to an address that isn't there
+const gFzAsk = ifStart(text(variable('FritzCfg')), NO_VALUE);
+const fzQL = U(); act('is.workflow.actions.list', { WFItems: ['Through my FRITZ!Box', 'Through another computer of mine'], UUID: fzQL });
+const fzQC = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(out(fzQL, 'List')), WFChooseFromListActionPrompt: 'How should Jarvis wake your computers?', UUID: fzQC });
+const gFzYes = ifStart(text(out(fzQC, 'Chosen Item')), CONTAINS, 'FRITZ');
+act('is.workflow.actions.setvariable', { WFInput: attach(text('url: ' + FZ_DEFAULT)), WFVariableName: 'FritzCfg' });
+ifElse(gFzYes);
+act('is.workflow.actions.setvariable', { WFInput: attach(text('url: none')), WFVariableName: 'FritzCfg' });
+ifEnd(gFzYes);
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(variable('FritzCfg'), '\n')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-fritz.txt' });
+ifEnd(gFzAsk);
 const fzUrlM = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?im)(?<=^url:[ \\t]{0,9})\\S+', text: tok(text(variable('FritzCfg'))), WFMatchTextCaseSensitive: false, UUID: fzUrlM });
 const fzUrlF = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(fzUrlM, 'Matches')), WFItemSpecifier: 'First Item', UUID: fzUrlF });
 act('is.workflow.actions.setvariable', { WFInput: attach(out(fzUrlF, 'Item from List')), WFVariableName: 'FzUrl' });
@@ -1442,7 +1454,12 @@ act('is.workflow.actions.setvariable', { WFInput: attach(text(FZ_DEFAULT)), WFVa
 ifEnd(gFzNoUrl);
 const gFzNone = ifStart(text(variable('FzUrl')), IS, 'none');
 ifElse(gFzNone);
+// away from home the box can't be reached: after one failed try, wake through the other computer for a while
+downCheck('fritzbox');
+const gFzDn = ifStart(text(variable('IsDown')), IS, 'yes');
+ifElse(gFzDn);
 act('is.workflow.actions.setvariable', { WFInput: attach(text('fritz')), WFVariableName: 'Route' });
+ifEnd(gFzDn);
 ifEnd(gFzNone);
 ifEnd(gWk);
 
@@ -1461,10 +1478,12 @@ act('is.workflow.actions.setvariable', { WFInput: attach(out(fzMAskU, 'Provided 
 ifEnd(gFzMac);
 const fzBaseU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(variable('FzUrl'))), WFReplaceTextFind: '/+$', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: fzBaseU });
 const fzBody = text('<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:X_AVM-DE_WakeOnLANByMACAddress xmlns:u="urn:dslforum-org:service:Hosts:1"><NewMACAddress>', variable('FzMac'), '</NewMACAddress></u:X_AVM-DE_WakeOnLANByMACAddress></s:Body></s:Envelope>');
+markTrying('fritzbox');
 const fzRU = U(); act('is.workflow.actions.downloadurl', {
   WFURL: tok(text(out(fzBaseU, 'Updated Text'), '/upnp/control/hosts')), WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(fzBody),
   WFHTTPHeaders: dictField([['Content-Type', tok('text/xml; charset="utf-8"')], ['SOAPACTION', tok('"urn:dslforum-org:service:Hosts:1#X_AVM-DE_WakeOnLANByMACAddress"')]]),
   ShowWhenRun: false, UUID: fzRU });
+markAnswered('fritzbox');
 const fzResT = text(out(fzRU, 'Contents of URL'));
 // success unless the box sent a SOAP fault or refused the login: Shortcuts may hand back the answer as a file
 // (its text is then just "hosts"), so don't look for the success element
