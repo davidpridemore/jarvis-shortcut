@@ -1291,12 +1291,17 @@ act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('SFound')
 ifEnd(gSad);
 ifEnd(gSu);
 eachEnd(sg);
+const sLogU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,1500}', text: tok(SRAW), WFMatchTextCaseSensitive: false, UUID: sLogU });
+// debug mode: show what came back, raw, so a blocked or changed page can be seen on the phone
+const gSdbg = ifStart(text(variable('Debug')), IS, 'on');
+const sCntU = U(); act('is.workflow.actions.count', { WFCountType: 'Items', Input: attach(out(sbU, 'Matches')), UUID: sCntU });
+act('is.workflow.actions.showresult', { Text: tok(text('Search debug\nResults read: ', variable('SCount'), '\nPieces matched: ', out(sCntU, 'Count'), '\n\nFirst 1500 characters DuckDuckGo sent:\n', out(sLogU, 'Matches'))) });
+ifEnd(gSdbg);
 const sHasU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(text(variable('SLinks'))), WFMatchTextCaseSensitive: false, UUID: sHasU });
 const gSno = ifStart(out(sHasU, 'Matches'), NO_VALUE);
 // no results (DuckDuckGo blocked the request or changed its page): show them in Safari instead
 speakAs(text("I couldn't read the results, so I'm opening them in Safari."));
 // log the start of what came back, to see why (a blocked request, or a changed page)
-const sLogU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,1500}', text: tok(SRAW), WFMatchTextCaseSensitive: false, UUID: sLogU });
 appendFile('jarvis-log.txt', text('=== ', TODAY, ' | search got no results for ', D('query'), ':\n', out(sLogU, 'Matches'), '\n'));
 act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' (Opened the search for ', D('query'), ' in Safari)')), WFVariableName: 'Said' });
 recordHistory();
