@@ -782,7 +782,7 @@ act('is.workflow.actions.setvariable', { WFInput: attach(SAY), WFVariableName: '
 // history: add this turn (what I said and what Jarvis said or did), keep the last part, save it.
 // Also run before actions that leave Jarvis (open a link or app), so the next conversation knows about them.
 const recordHistory = () => {
-  const histT = text('Me: ', DICTATED, '\nClaude: ', variable('Said'));
+  const histT = text('Me: ', DICTATED, '\nJarvis (answered by ', variable('Brain'), '): ', variable('Said'));
   act('is.workflow.actions.appendvariable', { WFInput: attach(histT), WFVariableName: 'History', UUID: U() });
   // keep the last ~2500 characters, starting at a line (not mid-word); if one entry is longer, just the last 2500 characters
   const hfull = text(variable('History'));
