@@ -629,6 +629,9 @@ const fillPrompt = tplVar => {
 // so backslashes, quotes, line breaks and control characters are escaped first
 // Groq's model: answers commands (short prompt) and, being a vision model, looks at screenshots and photos for "read"
 const GROQ_MODEL = 'qwen/qwen3.8-27b';
+// the model Locally AI runs (download it in the Locally AI app first): Gemma 4 E2B, 4-bit. It follows the JSON
+// instructions far better than the 2-bit Ternary Bonsai 8B used before, which chatted instead of picking an action.
+const LOCALLY_MODEL = { title: { key: 'Gemma 4 (E2B)' }, identifier: 'mlx-community/gemma-4-e2b-it-4bit' };
 const jsonEsc = (t) => {
   let cur = t;
   for (const [find, repl] of [['\\\\', '\\\\\\\\'], ['"', '\\\\"'], ['\\r?\\n', '\\\\n'], ['[\\x00-\\x1F]', ' ']]) {
@@ -695,7 +698,7 @@ const askLocally = () => {
   act('app.locallyai.Locally.AskLocallyIntent', {
     ShowWhenRun: false,
     AppIntentDescriptor: { TeamIdentifier: 'D65G88RHWN', BundleIdentifier: 'app.locallyai.Locally', Name: 'Locally', AppIntentIdentifier: 'AskLocallyIntent' },
-    model: { title: { key: 'Ternary Bonsai (8B)' }, subtitle: { key: 'Ternary Bonsai (8B)' }, identifier: 'prism-ml/Ternary-Bonsai-8B-mlx-2bit' },
+    model: LOCALLY_MODEL,
     systemPrompt: '',
     UUID: locU,
     prompt: tok(promptLiteT),
@@ -1309,7 +1312,7 @@ const slU = U();
 act('app.locallyai.Locally.AskLocallyIntent', {
   ShowWhenRun: false,
   AppIntentDescriptor: { TeamIdentifier: 'D65G88RHWN', BundleIdentifier: 'app.locallyai.Locally', Name: 'Locally', AppIntentIdentifier: 'AskLocallyIntent' },
-  model: { title: { key: 'Ternary Bonsai (8B)' }, subtitle: { key: 'Ternary Bonsai (8B)' }, identifier: 'prism-ml/Ternary-Bonsai-8B-mlx-2bit' },
+  model: LOCALLY_MODEL,
   systemPrompt: '',
   UUID: slU,
   prompt: tok(sPrompt),

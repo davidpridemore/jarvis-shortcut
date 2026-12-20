@@ -75,7 +75,7 @@ gets the same request, silently:
 | **"use Claude"** (default) | Claude, through the Claude app's "Ask Claude" action (your Claude subscription) | full |
 | **"use my PC"** | your own model: Ollama, LM Studio or any OpenAI-compatible server ([setup](#bring-your-own-model)) | short |
 | **"use Groq"** | Qwen3.8 27B on Groq's free tier (needs the Groq key from setup) | short |
-| **"use Locally"** | Locally AI on the phone (Ternary Bonsai 8B), works offline | short |
+| **"use Locally"** | Locally AI on the phone (Gemma 4 E2B, download it in the app), works offline | short |
 
 After the main AI, Jarvis tries the others in this order: Claude, Groq, your PC, Locally AI, skipping any
 that aren't set up. The choice is saved in `jarvis-ai.txt`. Say **"debug mode on"** to hear which AI
