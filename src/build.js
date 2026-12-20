@@ -119,6 +119,14 @@ const addressFromReply = () => {
 const dictField = pairs => ({ Value: { WFDictionaryFieldValueItems: pairs.map(([k, v]) => ({ WFItemType: 0, WFKey: tok(k), WFValue: v })) }, WFSerializationType: 'WFDictionaryFieldValue' });
 const getDates = input => { const u = U(); act('is.workflow.actions.detect.date', { WFInput: attach(input), UUID: u }); return out(u, 'Dates'); };
 
+// add text to the end of a file in the Shortcuts folder. Read + save instead of the Append to File action, which
+// wrote only empty lines on the phone. Keeps the last ~30000 characters so the file can't grow without end.
+const appendFile = (path, t) => {
+  const oU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: path, WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: oU });
+  const kU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '[\\s\\S]{0,30000}$', text: tok(text(out(oU, 'File'), t)), WFMatchTextCaseSensitive: false, UUID: kU });
+  const cU = U(); act('is.workflow.actions.text.combine', { text: attach(out(kU, 'Matches')), WFTextSeparator: 'Custom', WFTextCustomSeparator: '', UUID: cU });
+  act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(out(cU, 'Combined Text'))), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: path });
+};
 // ---------- TEST CASES (Jarvis Test) ----------
 // Each is the JSON Claude would return. "test" is a label shown in the picker.
 function TEST_CASES(C) {
@@ -442,7 +450,7 @@ if (!TEST && SYNC_URL) {
   const saveState = s => act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(s)), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-sync-state.txt' });
   const gPend = ifStart(text(out(stU, 'File')), IS, 'pending');
   saveState('skipped');
-  act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-log.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | prompt: the last download from ', SYNC_URL, " didn't finish, using the saved copy\n")) });
+  appendFile('jarvis-log.txt', text('=== ', TODAY, ' | prompt: the last download from ', SYNC_URL, " didn't finish, using the saved copy\n"));
   ifElse(gPend);
   if (SYNC.token) {
     // a read-only GitHub token for the private repo with jarvis.json, asked once and kept only on this phone
@@ -493,7 +501,7 @@ if (!TEST && SYNC_URL) {
   ifEnd(gNew);
   ifElse(gSyOk);
   // an answer without a prompt (wrong token, missing file): keep the saved copy and note why in the log
-  act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-log.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | prompt: no prompt from ', SYNC_URL, ', using the saved copy. The answer was: ', out(syU, 'Contents of URL'), '\n')) });
+  appendFile('jarvis-log.txt', text('=== ', TODAY, ' | prompt: no prompt from ', SYNC_URL, ', using the saved copy. The answer was: ', out(syU, 'Contents of URL'), '\n'));
   ifEnd(gSyOk);
   ifEnd(gSOn);
   ifEnd(gPend);
@@ -564,7 +572,7 @@ if (TEST) {
   ifElse(gOk);
   speak("Groq didn't understand that, using normal dictation.", 'en-US', 'com.apple.siri.natural.simone');
   act('is.workflow.actions.showresult', { Text: tok(text('Groq replied: ', out(gqU, 'Contents of URL'))) });
-  act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-log.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | Groq failed: ', out(gqU, 'Contents of URL'), '\n')) });
+  appendFile('jarvis-log.txt', text('=== ', TODAY, ' | Groq failed: ', out(gqU, 'Contents of URL'), '\n'));
   act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'DoDictate' });
   ifEnd(gOk);
   ifEnd(gSil);
@@ -793,7 +801,7 @@ const recordHistory = () => {
 const LANG = text(D('lang'));
 
 // log every turn to jarvis-log.txt (Shortcuts folder) so problems talking to Jarvis can be reviewed later
-if (!TEST) act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-log.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | listen ', variable('Listen'), ' | voice ', variable('Voice'), ' | ai ', variable('AI'), ' | answered ', variable('Brain'), '\nHeard: ', DICTATED, '\nReply: ', variable('Reply'), '\n')) });
+if (!TEST) appendFile('jarvis-log.txt', text('=== ', TODAY, ' | listen ', variable('Listen'), ' | voice ', variable('Voice'), ' | ai ', variable('AI'), ' | answered ', variable('Brain'), '\nHeard: ', DICTATED, '\nReply: ', variable('Reply'), '\n'));
 
 // a plain-text (non-JSON) reply from the local model: just read it out
 g = ifStart(D('action'), NO_VALUE);
@@ -1289,7 +1297,7 @@ const gSno = ifStart(out(sHasU, 'Matches'), NO_VALUE);
 speakAs(text("I couldn't read the results, so I'm opening them in Safari."));
 // log the start of what came back, to see why (a blocked request, or a changed page)
 const sLogU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,1500}', text: tok(SRAW), WFMatchTextCaseSensitive: false, UUID: sLogU });
-act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-log.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | search got no results for ', D('query'), ':\n', out(sLogU, 'Matches'), '\n')) });
+appendFile('jarvis-log.txt', text('=== ', TODAY, ' | search got no results for ', D('query'), ':\n', out(sLogU, 'Matches'), '\n'));
 act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' (Opened the search for ', D('query'), ' in Safari)')), WFVariableName: 'Said' });
 recordHistory();
 act('is.workflow.actions.openurl', { WFInput: tok('https://duckduckgo.com/?q=', out(sqU, 'URL Encoded Text')) });
@@ -1362,7 +1370,7 @@ act('is.workflow.actions.setvariable', { WFInput: attach(text(rx(text(variable('
 ifEnd(gSmd);
 act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' ', sSay, ' (Links shown: ', variable('SMd'), ')')), WFVariableName: 'Said' });
 // save them too, so they can be found again later (Shortcuts folder, newest last)
-act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-links.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('=== ', TODAY, ' | ', D('query'), '\n', variable('SMd'), '\n')) });
+appendFile('jarvis-links.txt', text('=== ', TODAY, ' | ', D('query'), '\n', variable('SMd'), '\n'));
 const smU = U(); act('is.workflow.actions.getrichtextfrommarkdown', { WFInput: tok(text('**', D('query'), '**\n\n', variable('SMd'))), UUID: smU });
 act('is.workflow.actions.showresult', { Text: tok(out(smU, 'Rich Text from Markdown')) });
 }
@@ -1517,7 +1525,7 @@ act('com.anthropic.claude.ClaudeAppIntentsExtension', {
 });
 speakAs(out(icU, 'Ask Claude'));
 act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' ', out(icU, 'Ask Claude'))), WFVariableName: 'Said' });
-act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-inbox.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text('--- read ---\n')) });
+appendFile('jarvis-inbox.txt', text('--- read ---\n'));
 ifElse(gIb);
 speak("No messages saved yet. Set up the Jarvis Inbox automation first, it's in the readme.", 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(gIb);
@@ -1791,7 +1799,7 @@ const clU = U(); act('com.apple.reminders.TTRCreateListAppIntent', {
   name: tok(D('name')), UUID: clU,
   AppIntentDescriptor: { TeamIdentifier: '0000000000', BundleIdentifier: 'com.apple.reminders', Name: 'Reminders', AppIntentIdentifier: 'TTRCreateListAppIntent' },
 });
-act('is.workflow.actions.file.append', { WFFilePath: 'jarvis-lists.txt', WFAppendFileWriteMode: 'Append', WFInput: attach(text(D('name'), '\n')) });
+appendFile('jarvis-lists.txt', text(D('name'), '\n'));
 const gIt = ifStart(D('items'), HAS_VALUE);
 const ig = eachStart(D('items'));
 act('is.workflow.actions.addnewreminder', { WFCalendarItemTitle: tok(variable('Repeat Item 2')), WFCalendarDescriptor: attach(out(clU, 'Create List')), UUID: U() });
