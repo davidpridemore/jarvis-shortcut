@@ -79,7 +79,7 @@ gets the same request, silently:
 
 After the main AI, Jarvis tries the others in this order: Claude, Groq, your PC, Locally AI, skipping any
 that aren't set up. The choice is saved in `jarvis-ai.txt`. Say **"debug mode on"** to hear which AI
-answered after each reply ("debug off" to stop); every turn is also logged in `jarvis-log.txt`.
+answered after each reply ("debug off" to stop); every turn is also logged in `jarvis-log.txt`, and while debug is on the exact prompt sent to the AIs (date, weather, calendar, conversation) is saved in `jarvis-prompt.txt`.
 
 One limit: Shortcuts can't catch errors. A reply that is empty or not valid JSON moves on to the next AI,
 but an AI that fails outright (your PC is switched off, Claude is out of messages) stops the shortcut with

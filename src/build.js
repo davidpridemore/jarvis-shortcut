@@ -658,6 +658,11 @@ ifEnd(gMxQ);
 const promptT = fillPrompt('PromptTpl');
 // the short prompt (src/prompt.lite.txt) for small or rate-limited models: Groq's free tier, Locally AI, a PC model with "prompt: lite"
 const promptLiteT = fillPrompt('LiteTpl');
+// debug mode: save the exact prompts the AIs get (with the date, weather, calendar...) to jarvis-prompt.txt in the
+// Shortcuts folder, since Locally AI and the other apps don't show what Jarvis sent them
+const gDbgP = ifStart(text(variable('Debug')), IS, 'on');
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(text('=== short prompt (Locally AI, Groq, PC) ===\n', promptLiteT, '\n\n=== full prompt (Claude) ===\n', promptT)), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-prompt.txt' });
+ifEnd(gDbgP);
 
 // keep only the JSON object when the AI adds a line before or after it (plain-text replies stay as they are)
 const keepJson = () => {
@@ -1298,7 +1303,7 @@ ifEnd(gSpdf);
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SAns' });
 const sPrompt = text('You are a voice assistant. Answer my question using only the web search results below. Write 2-4 short spoken sentences in the language with code ', D('lang'),
   ': plain text, no lists, no markdown, no links. If the results do not answer it, say so. Then, on a new last line, write LINKS: and the numbers of the most useful results, best first, at most 4, like LINKS: 2, 1\n\nToday: ', TODAY,
-  '\nMy question: ', DICTATED, '\nSearched for: ', D('query'), '\n\nResults:\n', variable('SFound'), '\nText of result 1:\n', variable('SPage'));
+  '\nWeather here now: ', WEATHER_NOW, '\nForecast: ', FORECAST, '\nMy question: ', DICTATED, '\nSearched for: ', D('query'), '\n\nResults:\n', variable('SFound'), '\nText of result 1:\n', variable('SPage'));
 const gSl = ifStart(text(variable('Apps')), CONTAINS, 'Locally');
 const slU = U();
 act('app.locallyai.Locally.AskLocallyIntent', {
