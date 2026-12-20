@@ -331,10 +331,12 @@ act('is.workflow.actions.setvariable', { WFInput: attach(text(out(lgU, 'File')))
 const lsChk = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\w', text: tok(text(variable('Listen'))), WFMatchTextCaseSensitive: false, UUID: lsChk });
 g = ifStart(out(lsChk, 'Matches'), NO_VALUE);
 act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('MainLang'))), WFVariableName: 'Listen' });
-// with Jarvis Transcribe (Whisper on the phone) mixed listening is the default: Apple dictation hears one language only
-const gJtDef = ifStart(text(variable('Apps')), CONTAINS, 'Jarvis Transcribe');
-act('is.workflow.actions.setvariable', { WFInput: attach(text('mix')), WFVariableName: 'Listen' });
-ifEnd(gJtDef);
+// with Groq or Jarvis Transcribe (Whisper on the phone) mixed listening is the default: Apple dictation hears one language only
+for (const app of ['Groq', 'Jarvis Transcribe']) {
+  const gMixDef = ifStart(text(variable('Apps')), CONTAINS, app);
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('mix')), WFVariableName: 'Listen' });
+  ifEnd(gMixDef);
+}
 ifEnd(g);
 
 // main assistant: "claude" (default) or "locally", saved in jarvis-ai.txt
@@ -801,10 +803,13 @@ setupApps(); setupLanguages(); loadLanguages();
 // start listening in the (new) main language
 act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('MainLang'))), WFVariableName: 'Listen' });
 act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(variable('MainLang'))), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
-const gJtSet = ifStart(text(variable('Apps')), CONTAINS, 'Jarvis Transcribe');
-act('is.workflow.actions.setvariable', { WFInput: attach(text('mix')), WFVariableName: 'Listen' });
-act('is.workflow.actions.documentpicker.save', { WFInput: attach(text('mix')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
-ifEnd(gJtSet);
+// Groq or Jarvis Transcribe ticked: listen mixed from now on (Apple dictation hears one language only)
+for (const app of ['Groq', 'Jarvis Transcribe']) {
+  const gMixSet = ifStart(text(variable('Apps')), CONTAINS, app);
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('mix')), WFVariableName: 'Listen' });
+  act('is.workflow.actions.documentpicker.save', { WFInput: attach(text('mix')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-lang.txt' });
+  ifEnd(gMixSet);
+}
 speak('Saved.', 'en-US', 'com.apple.siri.natural.simone');
 ifEnd(g);
 
