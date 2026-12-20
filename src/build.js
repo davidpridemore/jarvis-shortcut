@@ -71,6 +71,42 @@ const speakIn = (t, code, loc) => code === 'es' ? speak(t, loc, null, ES_RATE) :
 const speakLang = (t, langT) => langSwitch(langT, (c, loc) => speakIn(t, c, loc), () => speakIn(t, 'en'));
 const speakAs = t => speakLang(t, text(variable('SpeakLang')));
 // debug mode ("debug on"): name the AI that answered
+// Computers that may be off (the media server sleeps at night). Shortcuts can't catch a failed SSH call or download:
+// the shortcut stops with an error. So before calling one, its name is written to jarvis-down.txt with the time,
+// and removed when the call comes back. A name still there means the last try never came back: for DOWN_MIN
+// minutes Jarvis doesn't try that computer again and falls through (next AI, or says so) instead of failing again.
+const DOWN_MIN = 15;
+const downFile = (t) => {
+  act('is.workflow.actions.setvariable', { WFInput: attach(t), WFVariableName: 'DownCfg' });
+  act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(variable('DownCfg'))), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-down.txt' });
+};
+// the file without the line for hostT
+const downWithout = (hostT) => {
+  const u = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(variable('DownCfg'))), WFReplaceTextFind: tok(text('(?im)^', hostT, '\\|.*$\\n?')), WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: u });
+  return out(u, 'Updated Text');
+};
+const markTrying = (hostT) => {
+  const nU = U(); act('is.workflow.actions.date', { UUID: nU });
+  const fU = U(); act('is.workflow.actions.format.date', { WFDateFormatStyle: 'Custom', WFDateFormat: 'yyyy-MM-dd HH:mm:ss', UUID: fU, WFDate: tok(out(nU, 'Date')) });
+  downFile(text(downWithout(hostT), hostT, '|', out(fU, 'Formatted Date'), '\n'));
+};
+const markAnswered = (hostT) => downFile(text(downWithout(hostT)));
+// sets IsDown to "yes" when hostT didn't answer within the last DOWN_MIN minutes
+const downCheck = (hostT) => {
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'IsDown' });
+  const mU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: tok(text('(?im)(?<=^', hostT, '\\|).+$')), text: tok(text(variable('DownCfg'))), WFMatchTextCaseSensitive: false, UUID: mU });
+  const fU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(mU, 'Matches')), WFItemSpecifier: 'First Item', UUID: fU });
+  const gHas = ifStart(out(fU, 'Item from List'), HAS_VALUE);
+  const when = getDates(text(out(fU, 'Item from List')));
+  const nU = U(); act('is.workflow.actions.date', { UUID: nU });
+  const tbU = U(); act('is.workflow.actions.gettimebetweendates', { WFInput: attach(when), WFTimeUntilFromDate: tok(out(nU, 'Date')), WFTimeUntilUnit: 'Minutes', UUID: tbU });
+  // the sign depends on the order of the dates, so allow both: within DOWN_MIN minutes either way
+  const okU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^-?(' + Array.from({ length: DOWN_MIN }, (_, i) => i).join('|') + ')([.,]\\d+)?$', text: tok(text(out(tbU, 'Time Between Dates'))), WFMatchTextCaseSensitive: false, UUID: okU });
+  const gRecent = ifStart(out(okU, 'Matches'), HAS_VALUE);
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'IsDown' });
+  ifEnd(gRecent);
+  ifEnd(gHas);
+};
 const debugSay = who => { const gd = ifStart(text(variable('Debug')), IS, 'on'); speak(text('Answered by ', who, '.'), 'en-US', 'com.apple.siri.natural.simone'); ifEnd(gd); };
 // Text can't be turned into a Location reliably, so build one with the Street Address action
 const addressFromReply = () => {
@@ -299,6 +335,9 @@ ifEnd(g);
 // main assistant: "claude" (default) or "locally", saved in jarvis-ai.txt
 const aiU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-ai.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: aiU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(aiU, 'File'))), WFVariableName: 'AI' });
+// computers that didn't answer lately (see downCheck)
+const dnU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-down.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: dnU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(dnU, 'File'))), WFVariableName: 'DownCfg' });
 
 // reading voice: empty/"auto" = each language in its own voice, or "de"/"es"/"en" = one voice reads everything (jarvis-voice.txt)
 const voU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-voice.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: voU });
@@ -652,12 +691,19 @@ const askGroq = () => {
 };
 const askPC = () => {
   const gU = ifStart(variable('PcUrl'), HAS_VALUE);
+  // a PC that didn't answer in the last minutes is skipped: the next AI answers instead
+  downCheck('pc-ai');
+  const gPcUp = ifStart(text(variable('IsDown')), IS, 'yes');
+  ifElse(gPcUp);
+  markTrying('pc-ai');
   // the short prompt by default (gemma4:26b: 51/52 with it, 48/52 with the full one); "prompt: full" in jarvis-pc.txt for the full prompt
   const gLite = ifStart(text(variable('PcPrompt')), IS, 'full');
   askAPI('PC', variable('PcUrl'), variable('PcModel'), variable('PcKey'), promptT);
   ifElse(gLite);
   askAPI('PC', variable('PcUrl'), variable('PcModel'), variable('PcKey'), promptLiteT);
   ifEnd(gLite);
+  markAnswered('pc-ai');
+  ifEnd(gPcUp);
   ifEnd(gU);
 };
 // Try the main AI (jarvis-ai.txt: claude, pc, groq or locally), then the others in this order, until one returns usable JSON.
@@ -1432,6 +1478,8 @@ speak(fzBadT, 'en-US', 'com.apple.siri.natural.simone');
 act('is.workflow.actions.setvariable', { WFInput: attach(fzBadT), WFVariableName: 'Said' });
 ifElse(gOk);
 const fzOkT = text('Waking ', D('value'), '.');
+// it's coming up, so try it again right away
+markAnswered(text(D('value')));
 speak(fzOkT, 'en-US', 'com.apple.siri.natural.simone');
 act('is.workflow.actions.setvariable', { WFInput: attach(fzOkT), WFVariableName: 'Said' });
 ifEnd(gOk);
@@ -1457,6 +1505,15 @@ act('is.workflow.actions.setvariable', { WFInput: attach(out(mAskU, 'Provided In
 ifEnd(gNoM);
 const mUsrU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[^@]+(?=@)', text: tok(text(variable('MachLogin'))), WFMatchTextCaseSensitive: false, UUID: mUsrU });
 const mHstU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?<=@)\\S+', text: tok(text(variable('MachLogin'))), WFMatchTextCaseSensitive: false, UUID: mHstU });
+// a computer that didn't answer in the last minutes isn't tried again (a failed SSH call stops the whole shortcut)
+const MKEY = text(D('machine'));
+downCheck(MKEY);
+const gMDown = ifStart(text(variable('IsDown')), IS, 'yes');
+const mDnT = text(D('machine'), " didn't answer a few minutes ago, so I'm not trying again yet. It's probably off.");
+speak(mDnT, 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(mDnT), WFVariableName: 'Said' });
+ifElse(gMDown);
+markTrying(MKEY);
 // save-photos: the photo picker or the latest photos, each sent as the input of its own SSH call
 const gSph = ifStart(text(D('command')), IS, 'save-photos');
 const gPkp = ifStart(text(D('pick')), IS, 'yes');
@@ -1510,6 +1567,8 @@ act('is.workflow.actions.setvariable', { WFInput: attach(mNoT), WFVariableName: 
 ifEnd(gMo);
 ifEnd(gJpg);
 ifEnd(gSph);
+markAnswered(MKEY);
+ifEnd(gMDown);
 ifEnd(gFz);
 ifEnd(g);
 
