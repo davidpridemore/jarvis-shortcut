@@ -640,6 +640,19 @@ if (TEST) {
 } else {
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Reply' });
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'Brain' });
+// "setup" on its own opens setup without asking an AI: dictation writes it as "Set up", and a small model
+// doesn't always know what to do with that
+const suU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*((jarvis|hey jarvis)\\W+)?(set ?up|setup jarvis|einrichten|einstellungen|configurar|configuración)\\W*$', text: tok(text(DICTATED)), WFMatchTextCaseSensitive: false, UUID: suU });
+const gSu = ifStart(out(suU, 'Matches'), HAS_VALUE);
+act('is.workflow.actions.setvariable', { WFInput: attach(text('{"action":"setup","say":"","lang":"en"}')), WFVariableName: 'Reply' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text('Jarvis (setup)')), WFVariableName: 'Brain' });
+ifEnd(gSu);
+// same for switching to mixed listening ("mixed", "Denglish", "Spanglish")
+const mxU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*((jarvis|hey jarvis)\\W+)?(mixed|mix|mixed mode|denglish|spanglish|gemischt)\\W*$', text: tok(text(DICTATED)), WFMatchTextCaseSensitive: false, UUID: mxU });
+const gMxQ = ifStart(out(mxU, 'Matches'), HAS_VALUE);
+act('is.workflow.actions.setvariable', { WFInput: attach(text('{"action":"listen","mode":"mix","say":"Mixed listening is on.","lang":"en"}')), WFVariableName: 'Reply' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text('Jarvis (listen)')), WFVariableName: 'Brain' });
+ifEnd(gMxQ);
 const promptT = fillPrompt('PromptTpl');
 // the short prompt (src/prompt.lite.txt) for small or rate-limited models: Groq's free tier, Locally AI, a PC model with "prompt: lite"
 const promptLiteT = fillPrompt('LiteTpl');
