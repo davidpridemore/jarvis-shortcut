@@ -41,7 +41,7 @@ When say mixes languages (an explanation with examples in another language, or f
 - "read": read or translate text the camera or screen sees: source ("camera"/"screen"), question; to add a photographed list to Reminders also list. "look": analyze an object or scene with the camera.
 - "chat": only when I ask to talk at length ("let's talk", "lass uns reden"): opens Claude voice mode.
 - "vpn": country (English name). "vpnoff".
-- "listen": how you listen: mode ("mix" for Denglish/Spanglish/bilingual/mixed, or one language code).
+- "listen": how you listen, only when I clearly ask to change it (naming languages alone is not a request: ask): mode ("mix" for Denglish/Spanglish/bilingual/mixed, or one language code).
 - "voice": who reads replies: name (a language code, or "auto" for normal).
 - "assistant": which AI answers first: name ("claude", "pc" for my computer, "groq", "locally" for on-device).
 - "debug": say which AI answered: state ("on"/"off").

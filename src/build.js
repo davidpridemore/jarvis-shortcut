@@ -782,7 +782,13 @@ act('is.workflow.actions.setvariable', { WFInput: attach(SAY), WFVariableName: '
 // history: add this turn (what I said and what Jarvis said or did), keep the last part, save it.
 // Also run before actions that leave Jarvis (open a link or app), so the next conversation knows about them.
 const recordHistory = () => {
-  const histT = text('Me: ', DICTATED, '\nJarvis (answered by ', variable('Brain'), '): ', variable('Said'));
+  // which AI answered goes into the history only in debug mode (it showed up in the prompt with debug off)
+  const gHd = ifStart(text(variable('Debug')), IS, 'on');
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(' (answered by ', variable('Brain'), ')')), WFVariableName: 'HistWho' });
+  ifElse(gHd);
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'HistWho' });
+  ifEnd(gHd);
+  const histT = text('Me: ', DICTATED, '\nJarvis', variable('HistWho'), ': ', variable('Said'));
   act('is.workflow.actions.appendvariable', { WFInput: attach(histT), WFVariableName: 'History', UUID: U() });
   // keep the last ~2500 characters, starting at a line (not mid-word); if one entry is longer, just the last 2500 characters
   const hfull = text(variable('History'));
@@ -1697,11 +1703,20 @@ ifEnd(gFzNone);
 ifEnd(gWk);
 
 const gFz = ifStart(text(variable('Route')), IS, 'fritz');
-// the computer's network (MAC) address: its own line, else the first address in the file, else asked once and saved
+// the computer's network (MAC) address: its own line; else, if the file has only one computer, that one; else asked once and saved.
+// (One regex with both choices took the first address in the file, so "wake pop-os" woke the computer on the first line.)
 const MAC_RE = '([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}';
-const fzMacU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: tok(text('(?im)(?<=^', D('value'), '[ \\t]{0,9}=[ \\t]{0,9})' + MAC_RE + '|(?<==[ \\t]{0,9})' + MAC_RE)), text: tok(text(variable('FritzCfg'))), WFMatchTextCaseSensitive: false, UUID: fzMacU });
+const fzMacU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: tok(text('(?im)(?<=^', D('value'), '[ \\t]{0,9}=[ \\t]{0,9})' + MAC_RE)), text: tok(text(variable('FritzCfg'))), WFMatchTextCaseSensitive: false, UUID: fzMacU });
 const fzMacFU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(fzMacU, 'Matches')), WFItemSpecifier: 'First Item', UUID: fzMacFU });
 act('is.workflow.actions.setvariable', { WFInput: attach(out(fzMacFU, 'Item from List')), WFVariableName: 'FzMac' });
+const gFzOne = ifStart(variable('FzMac'), NO_VALUE);
+const fzTwoU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '=[ \\t]{0,9}' + MAC_RE + '[\\s\\S]*=[ \\t]{0,9}' + MAC_RE, text: tok(text(variable('FritzCfg'))), WFMatchTextCaseSensitive: false, UUID: fzTwoU });
+const gFzTwo = ifStart(out(fzTwoU, 'Matches'), NO_VALUE);
+const fzAnyU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?<==[ \\t]{0,9})' + MAC_RE, text: tok(text(variable('FritzCfg'))), WFMatchTextCaseSensitive: false, UUID: fzAnyU });
+const fzAnyFU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(fzAnyU, 'Matches')), WFItemSpecifier: 'First Item', UUID: fzAnyFU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(fzAnyFU, 'Item from List')), WFVariableName: 'FzMac' });
+ifEnd(gFzTwo);
+ifEnd(gFzOne);
 const gFzMac = ifStart(variable('FzMac'), NO_VALUE);
 const fzMAskU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: tok(text('Network (MAC) address of ', D('value'), "'s wired network card, like aa:bb:cc:dd:ee:ff")), WFInputType: 'Text', UUID: fzMAskU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('FritzCfg'), '\n', D('value'), '=', out(fzMAskU, 'Provided Input'))), WFVariableName: 'FritzCfg' });
