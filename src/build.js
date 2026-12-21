@@ -1251,98 +1251,70 @@ act('is.workflow.actions.openurl', { WFInput: tok(out(ou2U, 'Updated Text')) });
 act('is.workflow.actions.exit', {});
 ifEnd(g);
 
-// search: look something up on the web from the phone itself and answer with the on-device model.
-// The phone loads DuckDuckGo's plain HTML results page (no account, no key, no server of ours in between),
-// pulls out the top results, reads the text of the first one, and Locally AI (on the phone) answers from them,
-// out loud, and picks the most useful links, which are then shown to tap.
-// Note: Shortcuts can't catch errors, so a failed download (no connection) stops the shortcut.
+// search: look something up on the web and answer with the on-device model.
+// The phone asks the Tavily search API (free key, 1000 searches a month, jarvis-tavily.txt), which returns the top
+// results as JSON with each page's text already extracted. Locally AI (on the phone) answers from them out loud and
+// picks the most useful links, which are then shown to tap. No key yet: Jarvis asks for one once.
+// Note: Shortcuts can't catch errors, so a failed request (no connection) stops the shortcut.
 g = ifStart(ACTION, IS, 'search');
 {
-const SEARCH_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const rx = (input, find, repl) => { const u = U(); act('is.workflow.actions.text.replace', { WFInput: tok(input), WFReplaceTextFind: find, WFReplaceTextReplace: repl, WFReplaceTextRegularExpression: true, UUID: u }); return out(u, 'Updated Text'); };
-// HTML to plain text: drop tags, decode the common entities, collapse spaces
-const plain = (t) => {
-  let c = rx(rx(t, '(?i)</?(b|i|em|strong|span)>', ''), '(?s)<[^>]+>', ' ');
-  for (const [f, r] of [['&#x27;|&#39;|&apos;', "'"], ['&quot;', '"'], ['&lt;', '<'], ['&gt;', '>'], ['&nbsp;', ' '], ['&amp;', '&'], ['\\s+', ' '], ['^ | $', '']]) c = rx(c, f, r);
-  return c;
-};
+const oneLine = t => rx(rx(t, '[\\[\\]\\t\\r\\n]+', ' '), '^\\s+|\\s+$', '');
 const sqU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('query')), UUID: sqU });
-const sdU = U(); act('is.workflow.actions.downloadurl', {
-  WFURL: tok('https://html.duckduckgo.com/html/?q=', out(sqU, 'URL Encoded Text')), WFHTTPMethod: 'GET',
-  WFHTTPHeaders: dictField([['User-Agent', tok(SEARCH_UA)], ['Accept-Language', tok(D('lang'), ',en;q=0.5')]]),
-  ShowWhenRun: false, UUID: sdU });
-// one piece per result, from its title link to the next one; the first 6 (ads are skipped below)
-// as a web page, Shortcuts turns the download into rendered text (no HTML left to read); named .txt it stays the HTML source
-const snU = U(); act('is.workflow.actions.setitemname', { WFInput: attach(out(sdU, 'Contents of URL')), WFName: 'results.txt', UUID: snU });
-const SRAW = text(out(snU, 'Renamed Item'));
-const sbU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?s)result__a" href=.*?(?=result__a" href=|class="nav-link|\\z)', text: tok(SRAW), WFMatchTextCaseSensitive: false, UUID: sbU });
-const s6U = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(sbU, 'Matches')), WFItemSpecifier: 'Items in Range', WFItemRangeStart: 1, WFItemRangeEnd: 6, UUID: s6U });
-// SLinks: one line per result, "N<tab>url<tab>title"; SFound: the numbered results for the model
+// the key: asked once, saved in the Shortcuts folder
+const tkU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-tavily.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: tkU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(rx(text(out(tkU, 'File')), '\\s+', ''))), WFVariableName: 'TavilyKey' });
+const tkHasU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^tvly-', text: tok(text(variable('TavilyKey'))), WFMatchTextCaseSensitive: false, UUID: tkHasU });
+const gTk = ifStart(out(tkHasU, 'Matches'), NO_VALUE);
+const tkAskU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'Web search needs a free Tavily API key (app.tavily.com, sign in, copy the key starting with tvly-). Paste it here:', WFInputType: 'Text', UUID: tkAskU });
+const tkClean = rx(text(out(tkAskU, 'Provided Input')), '\\s+', '');
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(tkClean)), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-tavily.txt' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(tkClean)), WFVariableName: 'TavilyKey' });
+ifEnd(gTk);
+const tBody = text('{"query":"', jsonEsc(text(D('query'))), '","max_results":5,"search_depth":"basic","include_raw_content":"text"}');
+const tU = U(); act('is.workflow.actions.downloadurl', {
+  WFURL: 'https://api.tavily.com/search', WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(tBody),
+  WFHTTPHeaders: dictField([['Content-Type', tok('application/json')], ['Authorization', tok(text('Bearer ', variable('TavilyKey')))]]),
+  ShowWhenRun: false, UUID: tU });
+const tResU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(tU, 'Contents of URL')), WFDictionaryKey: 'results', WFGetDictionaryValueType: 'Value', UUID: tResU });
+// SLinks: one line per result, "N<tab>url<tab>title"; SFound: the numbered results for the model; SPage: result 1's text
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SLinks' });
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SFound' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SPage' });
 act('is.workflow.actions.setvariable', { WFInput: attach(text('0')), WFVariableName: 'SCount' });
-act('is.workflow.actions.setvariable', { WFInput: attach(text('(loop never ran)')), WFVariableName: 'SDbgPiece' });
-act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SDbgUrl' });
-const sg = eachStart(out(s6U, 'Items'));
-const SB = text(variable('Repeat Item 2'));
-// for the debug view: the last piece and what was taken from it
-const sdbU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,300}', text: tok(SB), WFMatchTextCaseSensitive: false, UUID: sdbU });
-act('is.workflow.actions.setvariable', { WFInput: attach(text(out(sdbU, 'Matches'))), WFVariableName: 'SDbgPiece' });
-// the result link: DuckDuckGo sends either its redirect (//duckduckgo.com/l/?uddg=<encoded url>&amp;rut=...)
-// or, to some phones, the target itself (https://...). Ads point to duckduckgo.com/y.js and are skipped.
-const suHref = rx(SB, '(?s)^.*?result__a" href="([^"]*)".*$', '$1');
-act('is.workflow.actions.setvariable', { WFInput: attach(text(rx(text(suHref), '&amp;', '&'))), WFVariableName: 'SUrl' });
-const gSu = ifStart(text(suHref), CONTAINS, 'uddg=');
-const suRaw = rx(text(suHref), '(?s)^.*?uddg=([^&"]+).*$', '$1');
-const sudU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(suRaw), WFEncodeMode: 'Decode', UUID: sudU });
-act('is.workflow.actions.setvariable', { WFInput: attach(text(out(sudU, 'URL Encoded Text'))), WFVariableName: 'SUrl' });
-ifEnd(gSu);
-act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('SUrl'))), WFVariableName: 'SDbgUrl' });
-const suOkU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^https?://(?![^/]*duckduckgo\\.com)', text: tok(text(variable('SUrl'))), WFMatchTextCaseSensitive: false, UUID: suOkU });
-const gSad = ifStart(out(suOkU, 'Matches'), HAS_VALUE);
-const sTitle = rx(plain(rx(SB, '(?s)^.*?result__a" href="[^"]*">(.*?)</a>.*$', '$1')), '[\\[\\]\\t\\n]', ' ');
-act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SSnip' });
-const gSn = ifStart(SB, CONTAINS, 'result__snippet');
-act('is.workflow.actions.setvariable', { WFInput: attach(text(plain(rx(SB, '(?s)^.*?class="result__snippet"[^>]*>(.*?)</a>.*$', '$1')))), WFVariableName: 'SSnip' });
-ifEnd(gSn);
+const sg = eachStart(out(tResU, 'Dictionary Value'));
+const fld = k => { const u = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(variable('Repeat Item 2')), WFDictionaryKey: k, WFGetDictionaryValueType: 'Value', UUID: u }); return text(out(u, 'Dictionary Value')); };
+const sUrl = fld('url');
+const sTitle = oneLine(fld('title'));
+const sSnip = oneLine(fld('content'));
+const sRaw = fld('raw_content');
 const scU = U(); act('is.workflow.actions.math', { WFInput: tok(text(variable('SCount'))), WFMathOperation: '+', WFMathOperand: 1, UUID: scU });
 const SN = out(scU, 'Calculation Result');
 act('is.workflow.actions.setvariable', { WFInput: attach(text(SN)), WFVariableName: 'SCount' });
-act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('SLinks'), SN, '\t', variable('SUrl'), '\t', sTitle, '\n')), WFVariableName: 'SLinks' });
-act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('SFound'), '[', SN, '] ', sTitle, ' (', variable('SUrl'), ')\n', variable('SSnip'), '\n\n')), WFVariableName: 'SFound' });
-ifEnd(gSad);
+act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('SLinks'), SN, '\t', sUrl, '\t', sTitle, '\n')), WFVariableName: 'SLinks' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('SFound'), '[', SN, '] ', sTitle, ' (', sUrl, ')\n', sSnip, '\n\n')), WFVariableName: 'SFound' });
+// the first result's full text, cut to 3000 characters (a small model's context is limited)
+const gS1 = ifStart(text(variable('SCount')), IS, '1');
+const spCutU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,3000}', text: tok(sRaw), WFMatchTextCaseSensitive: false, UUID: spCutU });
+const spCU = U(); act('is.workflow.actions.text.combine', { text: attach(out(spCutU, 'Matches')), WFTextSeparator: 'Custom', WFTextCustomSeparator: '', UUID: spCU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(spCU, 'Combined Text'))), WFVariableName: 'SPage' });
+ifEnd(gS1);
 eachEnd(sg);
-const sLogU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,1500}', text: tok(SRAW), WFMatchTextCaseSensitive: false, UUID: sLogU });
-// debug mode: show what came back, raw, so a blocked or changed page can be seen on the phone
+const sLogU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,1500}', text: tok(text(out(tU, 'Contents of URL'))), WFMatchTextCaseSensitive: false, UUID: sLogU });
+// debug mode: show what came back
 const gSdbg = ifStart(text(variable('Debug')), IS, 'on');
-const sCntU = U(); act('is.workflow.actions.count', { WFCountType: 'Items', Input: attach(out(sbU, 'Matches')), UUID: sCntU });
-const sCnt6U = U(); act('is.workflow.actions.count', { WFCountType: 'Items', Input: attach(out(s6U, 'Item from List')), UUID: sCnt6U });
-act('is.workflow.actions.showresult', { Text: tok(text('Search debug (build ' + BUILD + ')\nResults read: ', variable('SCount'), '\nPieces matched: ', out(sCntU, 'Count'), '\nPieces looped: ', out(sCnt6U, 'Count'), '\n\nLast piece:\n', variable('SDbgPiece'), '\n\nURL taken from it:\n', variable('SDbgUrl'), '\n\nFirst 1500 characters DuckDuckGo sent:\n', out(sLogU, 'Matches'))) });
+act('is.workflow.actions.showresult', { Text: tok(text('Search debug (build ' + BUILD + ')\nResults read: ', variable('SCount'), '\n\nTavily answered (first 1500 characters):\n', out(sLogU, 'Matches'))) });
 ifEnd(gSdbg);
 const sHasU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(text(variable('SLinks'))), WFMatchTextCaseSensitive: false, UUID: sHasU });
 const gSno = ifStart(out(sHasU, 'Matches'), NO_VALUE);
-// no results (DuckDuckGo blocked the request or changed its page): show them in Safari instead
-speakAs(text("I couldn't read the results, so I'm opening them in Safari."));
-// log the start of what came back, to see why (a blocked request, or a changed page)
+// no results (wrong key, used up, or nothing found): say why from Tavily's answer and open the search in Safari
+speakAs(text("The search didn't return results, so I'm opening it in Safari."));
 appendFile('jarvis-log.txt', text('=== ', TODAY, ' | search got no results for ', D('query'), ':\n', out(sLogU, 'Matches'), '\n'));
 act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' (Opened the search for ', D('query'), ' in Safari)')), WFVariableName: 'Said' });
 recordHistory();
 act('is.workflow.actions.openurl', { WFInput: tok('https://duckduckgo.com/?q=', out(sqU, 'URL Encoded Text')) });
 act('is.workflow.actions.exit', {});
 ifEnd(gSno);
-// read the first result's page too (not a PDF): its text, without menus and scripts, first 3000 characters
-act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SPage' });
-const s1U = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?m)(?<=^1\\t)[^\\t]+', text: tok(text(variable('SLinks'))), WFMatchTextCaseSensitive: false, UUID: s1U });
-const s1fU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(s1U, 'Matches')), WFItemSpecifier: 'First Item', UUID: s1fU });
-const S1 = text(out(s1fU, 'Item from List'));
-const sPdfU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)\\.pdf([?#]|$)', text: tok(S1), WFMatchTextCaseSensitive: false, UUID: sPdfU });
-const gSpdf = ifStart(out(sPdfU, 'Matches'), NO_VALUE);
-const spU = U(); act('is.workflow.actions.downloadurl', { WFURL: tok(S1), WFHTTPMethod: 'GET', WFHTTPHeaders: dictField([['User-Agent', tok(SEARCH_UA)]]), ShowWhenRun: false, UUID: spU });
-const spBody = rx(text(out(spU, 'Contents of URL')), '(?is)<(script|style|noscript|svg|head|nav|header|footer|form|aside)\\b.*?</\\1>', ' ');
-const spCutU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,3000}', text: tok(text(plain(spBody))), WFMatchTextCaseSensitive: false, UUID: spCutU });
-const spCU = U(); act('is.workflow.actions.text.combine', { text: attach(out(spCutU, 'Matches')), WFTextSeparator: 'Custom', WFTextCustomSeparator: '', UUID: spCU });
-act('is.workflow.actions.setvariable', { WFInput: attach(text(out(spCU, 'Combined Text'))), WFVariableName: 'SPage' });
-ifEnd(gSpdf);
 // the on-device model answers from the results and ranks the links
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SAns' });
 const sPrompt = text('You are a voice assistant. Answer my question using only the web search results below. Write 2-4 short spoken sentences in the language with code ', D('lang'),

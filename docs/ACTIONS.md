@@ -56,7 +56,7 @@ Status:
 | `directions` | place, mode | Google Maps directions | Works |
 | `map` | place | Google Maps search | Works |
 | `open` | url | Opens any link or app URL scheme | Works |
-| `search` | query | Loads DuckDuckGo's plain results page on the phone (no account or key), reads the first result's page, Locally AI answers from them out loud and picks the best links, which are shown to tap and saved in `jarvis-links.txt`. No results: opens the search in Safari. Without Locally AI: reads the top result | Untested |
+| `search` | query | Asks the Tavily search API (free key from app.tavily.com, 1000 searches a month; asked once, saved in `jarvis-tavily.txt`), which returns the top 5 results with their page text. Locally AI answers from them out loud and picks the best links, which are shown to tap and saved in `jarvis-links.txt`. No results (wrong or used-up key): opens the search in Safari. Without Locally AI: reads the top result | Untested |
 | `app` | name | Opens an installed app by its name (Open App), for apps without a known URL scheme | Needs phone test |
 | `chat` | — | Opens Claude voice mode | Example |
 | `setup` | — | Asks again which apps you have | Untested |
