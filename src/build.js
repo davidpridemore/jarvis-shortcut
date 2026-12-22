@@ -1271,7 +1271,7 @@ const tkClean = rx(text(out(tkAskU, 'Provided Input')), '\\s+', '');
 act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(tkClean)), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-tavily.txt' });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(tkClean)), WFVariableName: 'TavilyKey' });
 ifEnd(gTk);
-const tBody = text('{"query":"', jsonEsc(text(D('query'))), '","max_results":5,"search_depth":"basic","include_raw_content":"text"}');
+const tBody = text('{"query":"', jsonEsc(text(D('query'))), '","max_results":4,"search_depth":"basic","include_raw_content":"text"}');
 const tU = U(); act('is.workflow.actions.downloadurl', {
   WFURL: 'https://api.tavily.com/search', WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(tBody),
   WFHTTPHeaders: dictField([['Content-Type', tok('application/json')], ['Authorization', tok(text('Bearer ', variable('TavilyKey')))]]),
@@ -1286,18 +1286,19 @@ const sg = eachStart(out(tResU, 'Dictionary Value'));
 const fld = k => { const u = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(variable('Repeat Item 2')), WFDictionaryKey: k, WFGetDictionaryValueType: 'Value', UUID: u }); return text(out(u, 'Dictionary Value')); };
 const sUrl = fld('url');
 const sTitle = oneLine(fld('title'));
-const sSnip = oneLine(fld('content'));
+// each result's snippet cut to 300 characters: Locally AI refuses a prompt over its limit ("your message is too long")
+const cut = (t, n) => { const u = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,' + n + '}', text: tok(t), WFMatchTextCaseSensitive: false, UUID: u });
+  const c = U(); act('is.workflow.actions.text.combine', { text: attach(out(u, 'Matches')), WFTextSeparator: 'Custom', WFTextCustomSeparator: '', UUID: c }); return text(out(c, 'Combined Text')); };
+const sSnip = cut(oneLine(fld('content')), 300);
 const sRaw = fld('raw_content');
 const scU = U(); act('is.workflow.actions.math', { WFInput: tok(text(variable('SCount'))), WFMathOperation: '+', WFMathOperand: 1, UUID: scU });
 const SN = out(scU, 'Calculation Result');
 act('is.workflow.actions.setvariable', { WFInput: attach(text(SN)), WFVariableName: 'SCount' });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('SLinks'), SN, '\t', sUrl, '\t', sTitle, '\n')), WFVariableName: 'SLinks' });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('SFound'), '[', SN, '] ', sTitle, ' (', sUrl, ')\n', sSnip, '\n\n')), WFVariableName: 'SFound' });
-// the first result's full text, cut to 3000 characters (a small model's context is limited)
+// the first result's text, cut to 1200 characters (the whole search prompt stays around 4000 characters)
 const gS1 = ifStart(text(variable('SCount')), IS, '1');
-const spCutU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,3000}', text: tok(sRaw), WFMatchTextCaseSensitive: false, UUID: spCutU });
-const spCU = U(); act('is.workflow.actions.text.combine', { text: attach(out(spCutU, 'Matches')), WFTextSeparator: 'Custom', WFTextCustomSeparator: '', UUID: spCU });
-act('is.workflow.actions.setvariable', { WFInput: attach(text(out(spCU, 'Combined Text'))), WFVariableName: 'SPage' });
+act('is.workflow.actions.setvariable', { WFInput: attach(cut(sRaw, 1200)), WFVariableName: 'SPage' });
 ifEnd(gS1);
 eachEnd(sg);
 const sLogU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[\\s\\S]{0,1500}', text: tok(text(out(tU, 'Contents of URL'))), WFMatchTextCaseSensitive: false, UUID: sLogU });
@@ -1317,9 +1318,12 @@ act('is.workflow.actions.exit', {});
 ifEnd(gSno);
 // the on-device model answers from the results and ranks the links
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SAns' });
+// only the next 3 days of the forecast (the full 10 days made the prompt too long for Locally AI)
+const sFcU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[^\\n]*(\\n[^\\n]*){0,2}', text: tok(text(FORECAST)), WFMatchTextCaseSensitive: false, UUID: sFcU });
+const sFc = text(out(sFcU, 'Matches'));
 const sPrompt = text('You are a voice assistant. Answer my question using only the web search results below. Write 2-4 short spoken sentences in the language with code ', D('lang'),
   ': plain text, no lists, no markdown, no links. If the results do not answer it, say so. Then, on a new last line, write LINKS: and the numbers of the most useful results, best first, at most 4, like LINKS: 2, 1\n\nToday: ', TODAY,
-  '\nWeather here now: ', WEATHER_NOW, '\nForecast: ', FORECAST, '\nMy question: ', DICTATED, '\nSearched for: ', D('query'), '\n\nResults:\n', variable('SFound'), '\nText of result 1:\n', variable('SPage'));
+  '\nWeather here now: ', WEATHER_NOW, '\nForecast: ', sFc, '\nMy question: ', DICTATED, '\nSearched for: ', D('query'), '\n\nResults:\n', variable('SFound'), '\nText of result 1:\n', variable('SPage'));
 const gSl = ifStart(text(variable('Apps')), CONTAINS, 'Locally');
 const slU = U();
 act('app.locallyai.Locally.AskLocallyIntent', {
