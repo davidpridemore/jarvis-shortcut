@@ -1322,7 +1322,7 @@ act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableNa
 const sFcU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[^\\n]*(\\n[^\\n]*){0,2}', text: tok(text(FORECAST)), WFMatchTextCaseSensitive: false, UUID: sFcU });
 const sFc = text(out(sFcU, 'Matches'));
 const sPrompt = text('You are a voice assistant. Answer my question using only the web search results below. Write 2-4 short spoken sentences in the language with code ', D('lang'),
-  ': plain text, no lists, no markdown, no links. If the results do not answer it, say so. Then, on a new last line, write LINKS: and the numbers of the most useful results, best first, at most 4, like LINKS: 2, 1\n\nToday: ', TODAY,
+  ': plain text, no lists, no markdown, no links. Wrap every name or word from another language in tags with its two-letter language code, so it is read in the right voice, like <de>Mainzer Weihnachtsmarkt</de>. If the results do not answer it, say so. Then, on a new last line, write LINKS: and the numbers of the most useful results, best first, at most 4, like LINKS: 2, 1\n\nToday: ', TODAY,
   '\nWeather here now: ', WEATHER_NOW, '\nForecast: ', sFc, '\nMy question: ', DICTATED, '\nSearched for: ', D('query'), '\n\nResults:\n', variable('SFound'), '\nText of result 1:\n', variable('SPage'));
 const gSl = ifStart(text(variable('Apps')), CONTAINS, 'Locally');
 const slU = U();
@@ -1341,7 +1341,22 @@ ifEnd(gSl);
 const sSay = rx(rx(text(variable('SAns')), '(?s)<think>.*?</think>\\s*', ''), '(?is)\\s*\\**LINKS:.*$', '');
 const sSayHasU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\p{L}', text: tok(text(sSay)), WFMatchTextCaseSensitive: false, UUID: sSayHasU });
 const gSsay = ifStart(out(sSayHasU, 'Matches'), HAS_VALUE);
-speakAs(text(sSay));
+// read it piece by piece: "<de>Mainzer Weihnachtsmarkt</de>" in the German voice, the rest in the reply's voice.
+// One line per piece, "@code|text" ("@-|text" = the reply's own voice); stray tags are dropped.
+const sOne = rx(text(sSay), '\\s*\\n\\s*', ' ');
+const sPieces = rx(rx(text('@-|', rx(sOne, '<([a-z]{2})>(.*?)</\\1>', '\n@$1|$2\n@-|')), '</?[a-zA-Z]{2}>', ''), '(?m)^@[a-z-]+\\|\\s*$\\n?', '');
+const sPcU = U(); act('is.workflow.actions.text.split', { text: tok(text(sPieces)), WFTextSeparator: 'New Lines', UUID: sPcU });
+const spg = eachStart(out(sPcU, 'Split Text'));
+const spLine = text(variable('Repeat Item 2'));
+const spCodeU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?<=^@)[a-z-]+(?=\\|)', text: tok(spLine), WFMatchTextCaseSensitive: false, UUID: spCodeU });
+const spCode = text(out(spCodeU, 'Matches'));
+const spText = rx(spLine, '^@[a-z-]+\\|', '');
+const gSpBase = ifStart(spCode, IS, '-');
+speakAs(spText);
+ifElse(gSpBase);
+speakLang(spText, spCode);
+ifEnd(gSpBase);
+eachEnd(spg);
 debugSay(text(variable('SBy')));
 ifElse(gSsay);
 // no on-device model (or it said nothing): read the top result's title and snippet
@@ -1371,7 +1386,7 @@ const sMdHasU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern:
 const gSmd = ifStart(out(sMdHasU, 'Matches'), NO_VALUE);
 act('is.workflow.actions.setvariable', { WFInput: attach(text(rx(text(variable('SLinks')), '(?m)^\\d+\\t([^\\t\\n]+)\\t(.*)$', '- [$2]($1)'))), WFVariableName: 'SMd' });
 ifEnd(gSmd);
-act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' ', sSay, ' (Links shown: ', variable('SMd'), ')')), WFVariableName: 'Said' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' ', rx(text(sSay), '</?[a-zA-Z]{2}>', ''), ' (Links shown: ', variable('SMd'), ')')), WFVariableName: 'Said' });
 // save them too, so they can be found again later (Shortcuts folder, newest last)
 appendFile('jarvis-links.txt', text('=== ', TODAY, ' | ', D('query'), '\n', variable('SMd'), '\n'));
 const smU = U(); act('is.workflow.actions.getrichtextfrommarkdown', { WFInput: tok(text('**', D('query'), '**\n\n', variable('SMd'))), UUID: smU });
