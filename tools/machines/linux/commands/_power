@@ -1,10 +1,19 @@
 #!/usr/bin/env bash
-# Shared by shutdown and restart: _power h|r "<argument>". The argument's last line is a delay in minutes
-# (digits); none means right away. A delay can be cancelled with "cancel shutdown".
+# Shared by shutdown and restart: _power h|r "<argument>". The argument's last line is a delay: minutes ("10",
+# "10 minutes") or whole hours ("2 hours"). None, "0" or "now" means right away. A delay that can't be read changes
+# nothing, so it can never turn into "right away". A delay can be cancelled with "cancel shutdown".
 mode="$1"; what=$([[ "$mode" == r ]] && echo "Restarting" || echo "Shutting down")
-mins="$(printf '%s\n' "${2:-}" | sed '/^[[:space:]]*$/d' | tail -n1 | tr -cd '0-9')"
-mins="${mins:-0}"; mins=$((10#$mins))
-(( mins > 10080 )) && mins=10080   # a week at most
+delay="$(printf '%s\n' "${2:-}" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; /^$/d' | tail -n1 | tr '[:upper:]' '[:lower:]')"
+if [[ -z "$delay" || "$delay" == now ]]; then
+  mins=0
+elif [[ "$delay" =~ ^(in[[:space:]]+)?0*([0-9]+)[[:space:]]*(m|min|mins|minute|minutes|minuten|minuto|minutos|h|hour|hours|stunde|stunden|hora|horas)?\.?$ ]]; then
+  mins="${BASH_REMATCH[2]}"; unit="${BASH_REMATCH[3]}"
+  (( ${#mins} > 5 )) && mins=10080
+  [[ "$unit" == h* || "$unit" == stunde* ]] && mins=$((mins * 60))
+  (( mins > 10080 )) && mins=10080   # a week at most
+else
+  echo "I didn't understand the delay, so I'm not $([[ "$mode" == r ]] && echo restarting || echo shutting down). Tell me how many minutes."; exit 0
+fi
 if (( mins == 0 )); then
   if ! sudo -n -l /usr/sbin/shutdown -$mode now >/dev/null 2>&1; then
     echo "I'm not allowed to do that right away on $(hostname). Run the Jarvis install script again."; exit 0

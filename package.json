@@ -5,6 +5,7 @@
   "private": true,
   "license": "MIT",
   "scripts": {
+    "test": "node --test tools/test/safety.test.js",
     "build": "node src/build.js build/Jarvis.plist",
     "sign": "node tools/sign.js build/Jarvis.plist build/Jarvis.shortcut Jarvis",
     "build:test": "node src/build.js build/Jarvis-Test.plist --test",

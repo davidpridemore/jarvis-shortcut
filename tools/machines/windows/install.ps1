@@ -52,7 +52,24 @@ if ($ssh) { $ssh | Set-NetFirewallRule -RemoteAddress $ts } else { New-NetFirewa
 if (-not (Get-NetFirewallRule -DisplayName 'Ollama over Tailscale' -ErrorAction SilentlyContinue)) {
   New-NetFirewallRule -DisplayName 'Ollama over Tailscale' -Direction Inbound -Protocol TCP -LocalPort 11434 -RemoteAddress $ts -Action Allow | Out-Null
 }
-'Firewall: SSH and Ollama open to Tailscale devices only'
+# When Ollama first ran, "Allow" in Windows' firewall question made rules of its own that let in the whole home network.
+# Limit every rule that lets Ollama in, too. (Limited, not removed: without them Windows would ask again.)
+function Get-OllamaAllowRule {
+  $rules = @(Get-NetFirewallApplicationFilter | Where-Object Program -like '*ollama*' | Get-NetFirewallRule) +
+    @(Get-NetFirewallPortFilter | Where-Object { $_.LocalPort -contains '11434' } | Get-NetFirewallRule)
+  $rules | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' } | Sort-Object Name -Unique
+}
+function Test-TailscaleOnly($rule) {
+  $from = @(($rule | Get-NetFirewallAddressFilter).RemoteAddress)
+  # Windows gives the range back as 100.64.0.0/255.192.0.0
+  $from.Count -gt 0 -and -not ($from | Where-Object { $_ -notin $ts, '100.64.0.0/255.192.0.0' })
+}
+foreach ($r in @(Get-OllamaAllowRule | Where-Object { -not (Test-TailscaleOnly $_) })) {
+  try { $r | Set-NetFirewallRule -RemoteAddress $ts; "Limited the firewall rule '$($r.DisplayName)' to Tailscale" } catch { }   # checked below
+}
+$open = @(Get-OllamaAllowRule | Where-Object { $_.Enabled -eq 'True' -and -not (Test-TailscaleOnly $_) })
+if ($open) { Write-Warning "Other devices on your network can still reach Ollama. Change these rules in Windows Defender Firewall: $($open.DisplayName -join ', ')" }
+else { 'Firewall: SSH and Ollama open to Tailscale devices only' }
 
 # 4. the key: it may only run run.ps1, nothing else
 $me = [Security.Principal.WindowsIdentity]::GetCurrent()

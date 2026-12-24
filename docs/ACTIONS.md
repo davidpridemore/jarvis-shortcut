@@ -15,7 +15,7 @@ Status:
 | `editevent` | title, start, end | Moves an event in the next 7 days | Untested |
 | `reminder` | title, due, list | Adds a reminder; with `list`, adds it to that Reminders list | Untested (list) |
 | `note` | body | Creates a note in Notes | Untested |
-| `message` | to, body | Looks up the contact, reads the text back, sends via Messages after "yes" | Example |
+| `message` | to, body | Looks up the contact, reads back who it found and the text, sends via Messages after a clear "yes" | Example |
 | `voicemsg` | to | Records up to 30 s (or tap stop), asks, sends the audio by iMessage | Untested |
 | `inbox` | question | Reads texts saved by the Jarvis Inbox automation: unread, last from someone, summary | Untested |
 | `whatsapp` | to, body | Same, via WhatsApp | Untested |
@@ -66,7 +66,8 @@ Status:
 
 - **Weather** only accepts a full street address. For a bare city, the prompt tells Claude to
   pick a central address such as city hall or the main train station.
-- **Contacts** are matched on name or nickname containing `to`. Relationship words ("my wife")
+- **Contacts** are matched on name, nickname or company. A whole name or word wins ("Al" is not Alex); if several
+  contacts fit, or only part of a name does, Jarvis shows a list to pick from. Relationship words ("my wife")
   need a line in your prompt saying how that person is saved.
 - **Smart home** has no generic action yet; `open` can open the Home app.
 - **Fallback**: if Claude's reply isn't valid JSON, the Locally AI app answers instead.

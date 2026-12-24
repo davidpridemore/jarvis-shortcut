@@ -13,7 +13,7 @@ const { PROMPT_VARS, checkPromptVars, promptFileName } = require('./prompt-vars'
 const SYNC = require('./sync-config').readSyncConfig(__dirname);
 const SYNC_URL = SYNC ? SYNC.url : '';
 // This build's id: a hash of the code (not the prompts), so rebuilding with only a new prompt doesn't ask the phone to reinstall.
-const BUILD = crypto.createHash('sha256').update(['build.js', 'prompt-vars.js', 'sync-config.js'].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\r\n/g, '\n')).join('\n')).digest('hex').slice(0, 10);
+const BUILD = crypto.createHash('sha256').update(['build.js', 'confirm.js', 'prompt-vars.js', 'sync-config.js'].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\r\n/g, '\n')).join('\n')).digest('hex').slice(0, 10);
 console.log('build: ' + BUILD + (SYNC ? ', prompt and updates from ' + SYNC.url + (SYNC.token ? ' (with token)' : '') : ', no sync server (src/sync.local.txt)'));
 const U = () => crypto.randomUUID().toUpperCase();
 const OBJ = '￼';
@@ -70,6 +70,44 @@ const speakIn = (t, code, loc) => code === 'es' ? speak(t, loc, null, ES_RATE) :
 // speakAs reads in SpeakLang: the saved Voice setting (jarvis-voice.txt) if it names a language, else the reply's lang
 const speakLang = (t, langT) => langSwitch(langT, (c, loc) => speakIn(t, c, loc), () => speakIn(t, 'en'));
 const speakAs = t => speakLang(t, text(variable('SpeakLang')));
+// Asking before something is sent. The phone reads back the contact it really found and the text it will really send
+// (not the AI's wording), in the reply's language. A language without a line here asks in English.
+const { YES_PATTERN } = require('./confirm');
+const ASK_SEND = {
+  message: {
+    en: ['To ', ': ', '. Send it?'], de: ['An ', ': ', '. Abschicken?'], es: ['Para ', ': ', '. ¿Lo envío?'], fr: ['À ', ' : ', '. Je l\'envoie ?'],
+    it: ['A ', ': ', '. Lo invio?'], pt: ['Para ', ': ', '. Envio?'], nl: ['Aan ', ': ', '. Versturen?'], pl: ['Do ', ': ', '. Wysłać?'],
+    tr: ['Alıcı ', ': ', '. Göndereyim mi?'], ja: ['宛先 ', '：', '。送信しますか？'],
+  },
+  voicemsg: {
+    en: ['Send the recording to ', '?'], de: ['Aufnahme an ', ' schicken?'], es: ['¿Envío la grabación a ', '?'], fr: ['J\'envoie l\'enregistrement à ', ' ?'],
+    it: ['Invio la registrazione a ', '?'], pt: ['Envio a gravação para ', '?'], nl: ['Opname versturen naar ', '?'], pl: ['Wysłać nagranie do ', '?'],
+    tr: ['Kaydı göndereyim mi? Alıcı ', '.'], ja: ['録音を送信しますか？宛先 ', '。'],
+  },
+  sharelocation: {
+    en: ['Send your location to ', '? With the text: ', ''], de: ['Deinen Standort an ', ' schicken? Mit dem Text: ', ''], es: ['¿Envío tu ubicación a ', '? Con el texto: ', ''],
+    fr: ['J\'envoie ta position à ', ' ? Avec le texte : ', ''], it: ['Invio la tua posizione a ', '? Con il testo: ', ''], pt: ['Envio a tua localização para ', '? Com o texto: ', ''],
+    nl: ['Je locatie versturen naar ', '? Met de tekst: ', ''], pl: ['Wysłać twoją lokalizację do ', '? Z tekstem: ', ''], tr: ['Konumunu göndereyim mi? Alıcı ', '. Metin: ', ''],
+    ja: ['現在地を送信しますか？宛先 ', '。本文：', ''],
+  },
+};
+// reads the question back (values fill the gaps), listens, and returns the match: it has a value only for a clear yes
+const askToSend = (kind, ...values) => {
+  const question = code => text(...(ASK_SEND[kind][code] || ASK_SEND[kind].en).flatMap((s, i) => i < values.length ? [s, values[i]] : [s]));
+  const ask = (code, loc) => {
+    const q = question(code);
+    act('is.workflow.actions.setvariable', { WFInput: attach(q), WFVariableName: 'Said' });
+    speakIn(q, code, loc);
+  };
+  langSwitch(text(variable('SpeakLang')), ask, () => ask('en'));
+  const dU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: dU });
+  const yU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: YES_PATTERN, text: tok(out(dU, 'Dictated Text')), WFMatchTextCaseSensitive: false, UUID: yU });
+  return out(yU, 'Matches');
+};
+const notSent = () => {
+  speak("Okay, I didn't send it.", 'en-US', 'com.apple.siri.natural.simone');
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('Said'), " (Not sent: I didn't clearly say yes.)")), WFVariableName: 'Said' });
+};
 // debug mode ("debug on"): name the AI that answered
 // Computers that may be off (the media server sleeps at night). Shortcuts can't catch a failed SSH call or download:
 // the shortcut stops with an error. So before calling one, its name is written to jarvis-down.txt with the time,
@@ -847,6 +885,9 @@ const gHp = ifStart(D('parts'), HAS_VALUE);
 act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'UseParts' });
 ifEnd(gHp);
 ifEnd(g);
+// message and sharelocation ask with the phone's own read-back below (askToSend), so the AI's version isn't read as well
+const afU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^(message|sharelocation)\\|\\s*\\S', text: tok(text(ACTION, '|', D('to'))), WFMatchTextCaseSensitive: false, UUID: afU });
+const gAf = ifStart(out(afU, 'Matches'), NO_VALUE);
 const gPt = ifStart(text(variable('UseParts')), IS, 'yes');
 const pg = eachStart(D('parts'));
 const ptU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(variable('Repeat Item 2')), WFDictionaryKey: 'text', WFGetDictionaryValueType: 'Value', UUID: ptU });
@@ -856,6 +897,7 @@ eachEnd(pg);
 ifElse(gPt);
 speakAs(SAY);
 ifEnd(gPt);
+ifEnd(gAf);
 // debug mode ("debug on"): name the AI that answered
 if (!TEST) {
   const gDbg = ifStart(text(variable('Debug')), IS, 'on');
@@ -957,35 +999,64 @@ const toTrimU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(D('t
 const toSqU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(toTrimU, 'Updated Text')), WFReplaceTextFind: '\\s+', WFReplaceTextReplace: ' ', WFReplaceTextRegularExpression: true, UUID: toSqU });
 const TO = out(toSqU, 'Updated Text');
 g = ifStart(D('to'), HAS_VALUE);
-// try name, then nickname, then company, then a full scan. Every path sets Person to a Contacts
-// result (possibly an empty one), never to text, so Send Message always gets a contact.
-const findBy = field => {
-  const u = U(); act('is.workflow.actions.filter.contacts', {
-    WFContentItemLimitEnabled: true, UUID: u, WFContentItemLimitNumber: 1,
-    WFContentItemFilter: { Value: { WFActionParameterFilterPrefix: 1, WFContentPredicateBoundedDate: false, WFActionParameterFilterTemplates: [
-      { Operator: 99, Values: { String: tok(TO) }, Removable: true, Property: field },
-    ] }, WFSerializationType: 'WFContentPredicateTableTemplate' },
-  });
-  return out(u, 'Contacts');
-};
+// Cands: every contact whose name, nickname or company contains "to". Person ends up as one of them, or empty (never
+// text), so Send Message always gets a contact.
 const setPerson = v => act('is.workflow.actions.setvariable', { WFInput: attach(v), WFVariableName: 'Person' });
-const pendingIfs = [];
-let last;
-for (const field of ['Name', 'Nickname', 'Company']) {
-  last = findBy(field);
-  const gF = ifStart(last, HAS_VALUE); setPerson(last); ifElse(gF); pendingIfs.push(gF);
-}
-// last resort: compare every contact's nickname and company (slower)
-setPerson(last);   // an empty Contacts result: "nobody yet"
+const candU = U(); act('is.workflow.actions.filter.contacts', {
+  UUID: candU,
+  WFContentItemFilter: { Value: { WFActionParameterFilterPrefix: 0, WFContentPredicateBoundedDate: false,   // 0 = any of these
+    WFActionParameterFilterTemplates: ['Name', 'Nickname', 'Company'].map(field => ({ Operator: 99, Values: { String: tok(TO) }, Removable: true, Property: field })),
+  }, WFSerializationType: 'WFContentPredicateTableTemplate' },
+});
+act('is.workflow.actions.setvariable', { WFInput: attach(out(candU, 'Contacts')), WFVariableName: 'Cands' });
+setPerson(out(candU, 'Contacts'));   // if it's empty and stays so: nobody found
+// name, nickname and company of the contact in the loop, one per line
+const contactLines = () => text(variable('Repeat Item 2', prop('Name')), '\n', variable('Repeat Item 2', prop('Nickname')), '\n', variable('Repeat Item 2', prop('Company')));
+// last resort: compare every contact here (slower)
+const gScan = ifStart(out(candU, 'Contacts'), NO_VALUE);
 const allU = U(); act('is.workflow.actions.filter.contacts', { UUID: allU });
 const gEach = eachStart(out(allU, 'Contacts'));
-const nick = text(variable('Repeat Item 2', prop('Nickname')), ' ', variable('Repeat Item 2', prop('Company')));
-const gHit = ifStart(nick, CONTAINS, tok(TO));
-setPerson(variable('Repeat Item 2'));
+const gHit = ifStart(contactLines(), CONTAINS, tok(TO));
+act('is.workflow.actions.appendvariable', { WFInput: attach(variable('Repeat Item 2')), WFVariableName: 'Cands' });
 ifEnd(gHit);
 eachEnd(gEach);
-while (pendingIfs.length) ifEnd(pendingIfs.pop());
+ifEnd(gScan);
+// "Al" is also inside "Alex", so don't just take the first one. Best match: the whole name, nickname or company is "to";
+// next best: "to" is a whole word in it. Exactly one best match is taken, anything else is my choice from a list.
+// (one x per match, because Shortcuts can't reset a list variable to empty)
+const TIERS = [
+  ['Full', text('(?im)^[ \\t]*\\Q', TO, '\\E[ \\t]*$')],
+  ['Word', text('(?i)(?<![\\p{L}\\p{N}])\\Q', TO, '\\E(?![\\p{L}\\p{N}])')],
+];
+for (const [tier] of TIERS) act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: tier + 'Hits' });
+const gCand = eachStart(variable('Cands'));
+const candLines = contactLines();
+for (const [tier, re] of TIERS) {
+  const u = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: tok(re), text: tok(candLines), WFMatchTextCaseSensitive: false, UUID: u });
+  const gT = ifStart(out(u, 'Matches'), HAS_VALUE);
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(variable(tier + 'Hits'), 'x')), WFVariableName: tier + 'Hits' });
+  act('is.workflow.actions.setvariable', { WFInput: attach(variable('Repeat Item 2')), WFVariableName: tier + 'Person' });
+  ifEnd(gT);
+}
+eachEnd(gCand);
+const gAny = ifStart(variable('Cands'), HAS_VALUE);
+const hits = text(variable('FullHits'), '|', variable('WordHits'));   // "x|xx": one whole name, two whole words
+const pickBy = pattern => { const u = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: pattern, text: tok(hits), WFMatchTextCaseSensitive: false, UUID: u }); return out(u, 'Matches'); };
+const gFull = ifStart(pickBy('^x\\|'), HAS_VALUE);
+setPerson(variable('FullPerson'));
+ifElse(gFull);
+const gWord = ifStart(pickBy('^\\|x$'), HAS_VALUE);
+setPerson(variable('WordPerson'));
+ifElse(gWord);
+speak('Which one do you mean?', 'en-US', 'com.apple.siri.natural.simone');
+// cancelling the list stops the shortcut, so nobody is contacted
+const whoU = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(variable('Cands')), WFChooseFromListActionPrompt: tok(text('Which "', TO, '"?')), UUID: whoU });
+setPerson(out(whoU, 'Chosen Item'));
+ifEnd(gWord);
+ifEnd(gFull);
+ifEnd(gAny);
 const FOUND = variable('Person');
+const WHO = text(variable('Person', prop('Name')));
 const gNF = ifStart(FOUND, NO_VALUE);
 act('is.workflow.actions.speaktext', { WFText: tok("I couldn't find a contact named ", TO), WFSpeakTextLanguage: 'en-US', WFSpeakTextVoice: 'com.apple.siri.natural.simone' });
 ifElse(gNF);
@@ -1007,9 +1078,8 @@ const i2U = U(); act('is.workflow.actions.text.replace', { WFInput: tok(out(i1U,
 const INTL = out(i2U, 'Updated Text');   // e.g. 4917612345678
 
 let gx = ifStart(ACTION, IS, 'message');
-const cfU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: cfU });
-const ymU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*(yes|yeah|yep|yup|sure|send|ok|okay|do it|go|ja|jo|passt|schick|sí|si|vale|dale|claro|envía|envia|manda)', text: tok(out(cfU, 'Dictated Text')), WFMatchTextCaseSensitive: false, UUID: ymU });
-const gYes = ifStart(out(ymU, 'Matches'), HAS_VALUE);
+const yesMsg = askToSend('message', WHO, D('body'));
+const gYes = ifStart(yesMsg, HAS_VALUE);
 act('is.workflow.actions.sendmessage', {
   IntentAppDefinition: { BundleIdentifier: 'com.apple.MobileSMS', Name: 'Messages', TeamIdentifier: '0000000000' },
   WFSendMessageActionRecipients: attach(FOUND),
@@ -1020,17 +1090,15 @@ act('is.workflow.actions.sendmessage', {
 speak('Sent.', 'en-US', 'com.apple.siri.natural.simone');
 act('is.workflow.actions.exit', {});
 ifElse(gYes);
-speak("Okay, I didn't send it.", 'en-US', 'com.apple.siri.natural.simone');
+notSent();
 ifEnd(gYes);
 ifEnd(gx);
 
-// voicemsg: record 30 seconds (or tap stop), play nothing back, ask, send the recording as an iMessage attachment
+// voicemsg: record 30 seconds (or tap stop), play nothing back, ask (naming the contact found), send the recording as an iMessage attachment
 gx = ifStart(ACTION, IS, 'voicemsg');
 const vrU = U(); act('is.workflow.actions.recordaudio', { WFRecordingCompression: 'Normal', WFRecordingStart: 'Immediately', WFRecordingEnd: 'After Time', WFRecordingTimeInterval: { Value: { Unit: 'sec', Magnitude: '30' }, WFSerializationType: 'WFQuantityFieldValue' }, UUID: vrU });
-speak(text('Send it to ', D('to'), '?'), 'en-US', 'com.apple.siri.natural.simone');
-const vcU = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: vcU });
-const vyU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*(yes|yeah|yep|yup|sure|send|ok|okay|do it|go|ja|jo|passt|schick|sí|si|vale|dale|claro|envía|envia|manda)', text: tok(out(vcU, 'Dictated Text')), WFMatchTextCaseSensitive: false, UUID: vyU });
-const gVy = ifStart(out(vyU, 'Matches'), HAS_VALUE);
+const yesRec = askToSend('voicemsg', WHO);
+const gVy = ifStart(yesRec, HAS_VALUE);
 act('is.workflow.actions.sendmessage', {
   IntentAppDefinition: { BundleIdentifier: 'com.apple.MobileSMS', Name: 'Messages', TeamIdentifier: '0000000000' },
   WFSendMessageActionRecipients: attach(FOUND),
@@ -1041,7 +1109,7 @@ act('is.workflow.actions.sendmessage', {
 speak('Sent.', 'en-US', 'com.apple.siri.natural.simone');
 act('is.workflow.actions.exit', {});
 ifElse(gVy);
-speak("Okay, I didn't send it.", 'en-US', 'com.apple.siri.natural.simone');
+notSent();
 ifEnd(gVy);
 ifEnd(gx);
 
@@ -1075,9 +1143,8 @@ const gEta = ifStart(D('city'), HAS_VALUE);
 const ttU = U(); act('is.workflow.actions.gettraveltime', { WFGetDirectionsActionMode: 'Driving', WFDestination: attach(addressFromReply()), UUID: ttU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(' ETA about ', out(ttU, 'Travel Time'), '.')), WFVariableName: 'Eta' });
 ifEnd(gEta);
-const slDict = U(); act('is.workflow.actions.dictatetext', { WFSpeechLanguage: 'en-US', WFDictateTextStopListening: 'After Pause', UUID: slDict });
-const slYes = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*(yes|yeah|yep|yup|sure|send|ok|okay|do it|go|ja|jo|passt|schick|sí|si|vale|dale|claro|envía|envia|manda)', text: tok(out(slDict, 'Dictated Text')), WFMatchTextCaseSensitive: false, UUID: slYes });
-const gSl = ifStart(out(slYes, 'Matches'), HAS_VALUE);
+const yesLoc = askToSend('sharelocation', WHO, text(D('body'), variable('Eta')));
+const gSl = ifStart(yesLoc, HAS_VALUE);
 act('is.workflow.actions.sendmessage', {
   IntentAppDefinition: { BundleIdentifier: 'com.apple.MobileSMS', Name: 'Messages', TeamIdentifier: '0000000000' },
   WFSendMessageActionRecipients: attach(FOUND),
@@ -1087,7 +1154,7 @@ act('is.workflow.actions.sendmessage', {
 });
 speak('Sent.', 'en-US', 'com.apple.siri.natural.simone');
 ifElse(gSl);
-speak("Okay, I didn't send it.", 'en-US', 'com.apple.siri.natural.simone');
+notSent();
 ifEnd(gSl);
 ifEnd(gx);
 
@@ -1771,7 +1838,8 @@ const mDnT = text(D('machine'), " didn't answer a few minutes ago, so I'm not tr
 speak(mDnT, 'en-US', 'com.apple.siri.natural.simone');
 act('is.workflow.actions.setvariable', { WFInput: attach(mDnT), WFVariableName: 'Said' });
 ifElse(gMDown);
-markTrying(MKEY);
+// markTrying comes right before the SSH call and after the photo picker: cancelling the picker stops the shortcut,
+// and the computer must not count as off because of that
 // save-photos: the photo picker or the latest photos, each sent as the input of its own SSH call
 const gSph = ifStart(text(D('command')), IS, 'save-photos');
 const gPkp = ifStart(text(D('pick')), IS, 'yes');
@@ -1781,6 +1849,12 @@ ifElse(gPkp);
 const spLatU = U(); act('is.workflow.actions.getlastphoto', { WFGetLatestPhotoCount: attach(text(D('count'))), WFGetLatestPhotosActionIncludeScreenshots: true, UUID: spLatU });
 act('is.workflow.actions.setvariable', { WFInput: attach(out(spLatU, 'Latest Photos')), WFVariableName: 'Pics' });
 ifEnd(gPkp);
+const gPics = ifStart(variable('Pics'), NO_VALUE);
+const spNoT = text('No photos to send.');
+speak(spNoT, 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(spNoT), WFVariableName: 'Said' });
+ifElse(gPics);
+markTrying(MKEY);
 const sphG = eachStart(variable('Pics'));
 const spNmU = U(); act('is.workflow.actions.getitemname', { WFInput: attach(variable('Repeat Item 2')), UUID: spNmU });
 const spB64U = U(); act('is.workflow.actions.base64encode', { WFInput: attach(text(out(spNmU, 'Name'))), WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None', UUID: spB64U });
@@ -1797,7 +1871,10 @@ const spCntU = U(); act('is.workflow.actions.count', { WFCountType: 'Items', Inp
 const spT = text('Sent ', out(spCntU, 'Count'), ' photos to ', D('machine'), '.');
 speak(spT, 'en-US', 'com.apple.siri.natural.simone');
 act('is.workflow.actions.setvariable', { WFInput: attach(spT), WFVariableName: 'Said' });
+markAnswered(MKEY);
+ifEnd(gPics);
 ifElse(gSph);
+markTrying(MKEY);
 // argument lines: find, title, year (jellyfin-identify), then value (volume level, media key, the computer to wake)
 const mB64U = U(); act('is.workflow.actions.base64encode', { WFInput: attach(text(D('find'), '\n', D('title'), '\n', D('year'), '\n', D('value'))), WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None', UUID: mB64U });
 const msshU = U(); act('is.workflow.actions.runsshscript', {
@@ -1824,8 +1901,8 @@ speak(mNoT, 'en-US', 'com.apple.siri.natural.simone');
 act('is.workflow.actions.setvariable', { WFInput: attach(mNoT), WFVariableName: 'Said' });
 ifEnd(gMo);
 ifEnd(gJpg);
-ifEnd(gSph);
 markAnswered(MKEY);
+ifEnd(gSph);
 ifEnd(gMDown);
 ifEnd(gFz);
 ifEnd(g);
