@@ -111,7 +111,12 @@ OpenRouter, Groq and others. Small models get `src/prompt.lite.txt`, a short ver
    - `OLLAMA_HOST` = `0.0.0.0` (accept connections from your phone, not only from the PC itself)
    - `OLLAMA_CONTEXT_LENGTH` = `16384` (the default 4096 cuts off Jarvis's prompt)
    - `OLLAMA_KEEP_ALIVE` = `30m` (keeps the model loaded; the first request after unloading takes ~45 s)
-   Allow Ollama through Windows Firewall when asked.
+   Allow Ollama through Windows Firewall when asked. That also lets in every device on your home network, so limit it
+   to Tailscale afterwards, in PowerShell as administrator (the [install script](#control-your-computers) does this too):
+   ```powershell
+   Get-NetFirewallApplicationFilter | Where-Object Program -like '*ollama*' | Get-NetFirewallRule |
+     Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' } | Set-NetFirewallRule -RemoteAddress 100.64.0.0/10
+   ```
 3. Install [Tailscale](https://tailscale.com) on the PC and the iPhone and sign in with the same account.
    Your PC gets a private name like `my-pc` that only your devices can reach; nothing is exposed to the internet.
 4. On the phone, say **"use my PC"**. The first time, Jarvis asks for the address and the model:
@@ -160,7 +165,7 @@ command from its `commands` folder by name. Claude picks the name; it can never 
 
 | Say | Command | Linux | Windows |
 |---|---|---|---|
-| "Shut down the Linux box" / "the Windows box" | `shutdown` (in one minute) | ✓ | ✓ |
+| "Shut down the Linux box" / "the Windows box" | `shutdown` (right away, or after a delay) | ✓ | ✓ |
 | "Cancel the shutdown" | `cancel-shutdown` | ✓ | ✓ |
 | "Shut down the media server" / "start Jellyfin" | `jellyfin-stop`, `jellyfin-start` | ✓ | |
 | "Scan the Jellyfin libraries" / "rescan" | `jellyfin-scan` | ✓ | |
@@ -221,7 +226,7 @@ without Jarvis stopping. Leave checks out with `SKIP=tailscale,gpu` and disks wi
 `~/jarvis/status.env`. On Windows it checks drives, memory, Ollama (if installed) and a waiting restart.
 
 **Everyday PC commands.** `shutdown` and `restart` act right away, or after a delay you give ("restart in 10
-minutes"), which "cancel shutdown" can stop. Besides `status`, both computers answer `restart`, `lock`, `volume` (a number, up, down,
+minutes"), which "cancel shutdown" can stop. If the delay can't be read, nothing happens. Besides `status`, both computers answer `restart`, `lock`, `volume` (a number, up, down,
 mute, unmute), `media` (play, pause, next, previous, stop), `disk` (free space), `temperature` (CPU and graphics
 card, plus CPU load) and `downloads` (browser downloads still running, Steam downloads and game updates). Windows
 also has `sleep` and `screenshot`: the screenshot comes back to the phone and opens in Quick Look.
