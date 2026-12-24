@@ -1806,7 +1806,52 @@ const fzOkT = text('Waking ', D('value'), '.');
 // it's coming up, so try it again right away
 markAnswered(text(D('value')));
 speak(fzOkT, 'en-US', 'com.apple.siri.natural.simone');
-act('is.workflow.actions.setvariable', { WFInput: attach(fzOkT), WFVariableName: 'Said' });
+// then say whether it came on: the box's host list has an "active" flag per network address (Hosts:1 GetSpecificHostEntry,
+// no login on the home network; asking by IP address needs one). A computer that was just shut down may still be listed
+// as active for a short while, so a computer that's active right away gets its own answer.
+const fzActive = () => {
+  const qBody = text('<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:GetSpecificHostEntry xmlns:u="urn:dslforum-org:service:Hosts:1"><NewMACAddress>', variable('FzMac'), '</NewMACAddress></u:GetSpecificHostEntry></s:Body></s:Envelope>');
+  const qU = U(); act('is.workflow.actions.downloadurl', {
+    WFURL: tok(text(out(fzBaseU, 'Updated Text'), '/upnp/control/hosts')), WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(qBody),
+    WFHTTPHeaders: dictField([['Content-Type', tok('text/xml; charset="utf-8"')], ['SOAPACTION', tok('"urn:dslforum-org:service:Hosts:1#GetSpecificHostEntry"')]]),
+    ShowWhenRun: false, UUID: qU });
+  // the answer may come back as a file, so read its text first
+  const qtU = U(); act('is.workflow.actions.detect.text', { WFInput: attach(out(qU, 'Contents of URL')), UUID: qtU });
+  const qmU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '<NewActive>\\s*1\\s*<', text: tok(text(out(qtU, 'Text'))), WFMatchTextCaseSensitive: false, UUID: qmU });
+  return out(qmU, 'Matches');
+};
+act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'FzUp' });
+const gFzWas = ifStart(fzActive(), HAS_VALUE);
+act('is.workflow.actions.setvariable', { WFInput: attach(text('was')), WFVariableName: 'FzUp' });
+ifEnd(gFzWas);
+const gFzPoll = ifStart(text(variable('FzUp')), IS, 'was');
+ifElse(gFzPoll);
+// check every 5 seconds for about 3 minutes (the box marked a computer active about a minute after it booted); once it's on, the remaining rounds do nothing
+const fzPollG = U(); act('is.workflow.actions.repeat.count', { GroupingIdentifier: fzPollG, WFRepeatCount: 30, WFControlFlowMode: 0 });
+const gFzDone = ifStart(text(variable('FzUp')), IS, 'yes');
+ifElse(gFzDone);
+act('is.workflow.actions.delay', { WFDelayTime: 5 });
+const gFzNow = ifStart(fzActive(), HAS_VALUE);
+act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'FzUp' });
+ifEnd(gFzNow);
+ifEnd(gFzDone);
+act('is.workflow.actions.repeat.count', { UUID: U(), GroupingIdentifier: fzPollG, WFControlFlowMode: 2 });
+ifEnd(gFzPoll);
+const gFzIsUp = ifStart(text(variable('FzUp')), IS, 'yes');
+const fzUpT = text(D('value'), ' is on.');
+speak(fzUpT, 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(text(fzOkT, ' ', fzUpT)), WFVariableName: 'Said' });
+ifElse(gFzIsUp);
+const gFzWasOn = ifStart(text(variable('FzUp')), IS, 'was');
+const fzWasT = text(D('value'), " still looks on. If it's shutting down, ask me again once it's off.");
+speak(fzWasT, 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(text(fzOkT, ' ', fzWasT)), WFVariableName: 'Said' });
+ifElse(gFzWasOn);
+const fzNotT = text(D('value'), " hasn't come on after three minutes. It may be unplugged, or its wake setting may be off.");
+speak(fzNotT, 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(text(fzOkT, ' ', fzNotT)), WFVariableName: 'Said' });
+ifEnd(gFzWasOn);
+ifEnd(gFzIsUp);
 ifEnd(gOk);
 ifElse(gFz);
 // the login after "name:", or else a login whose host is that name (the AI may say "media-box" for the line "linux: you@media-box")
