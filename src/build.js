@@ -843,6 +843,14 @@ const recordHistory = () => {
   act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(variable('History'))), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-history.txt' });
 };
 const LANG = text(D('lang'));
+// navigation leaves Jarvis for a maps app: save the turn first, or the next conversation doesn't know about it
+const recordLeaving = what => {
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' (', what, ')')), WFVariableName: 'Said' });
+  recordHistory();
+};
+// one log line per step: Shortcuts stops without an error when iOS refuses to open an app or link (locked phone, CarPlay),
+// so the last line in jarvis-log.txt shows which step it was
+const logStep = (...t) => { if (!TEST) appendFile('jarvis-log.txt', text('Maps: ', ...t, '\n')); };
 
 // log every turn to jarvis-log.txt (Shortcuts folder) so problems talking to Jarvis can be reviewed later
 if (!TEST) appendFile('jarvis-log.txt', text('=== ', TODAY, ' | listen ', variable('Listen'), ' | voice ', variable('Voice'), ' | ai ', variable('AI'), ' | answered ', variable('Brain'), '\nHeard: ', DICTATED, '\nReply: ', variable('Reply'), '\n'));
@@ -1290,17 +1298,22 @@ ifEnd(gSp);
 act('is.workflow.actions.exit', {});
 ifEnd(g);
 g = ifStart(ACTION, IS, 'directions');
+recordLeaving(text('Directions to ', D('place')));
 const drU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('place')), UUID: drU });
 const gGm = ifStart(text(variable('Apps')), CONTAINS, 'Google Maps');
 // open Google Maps first: CarPlay only follows the link once the app is running
+logStep('opening Google Maps');
 act('is.workflow.actions.openapp', { WFAppIdentifier: 'com.google.Maps', WFSelectedApp: { BundleIdentifier: 'com.google.Maps', Name: 'Google Maps', TeamIdentifier: 'EQHXZ8M8AV' } }); act('is.workflow.actions.delay', { WFDelayTime: 1 });
+logStep('Google Maps opened, sending the route');
 act('is.workflow.actions.openurl', { WFInput: tok('https://www.google.com/maps/dir/?api=1&destination=', out(drU, 'URL Encoded Text'), '&travelmode=', D('mode'), '&dir_action=navigate') });
+logStep('route sent');
 ifElse(gGm);
 act('is.workflow.actions.openurl', { WFInput: tok('maps://?daddr=', out(drU, 'URL Encoded Text')) });
 ifEnd(gGm);
 act('is.workflow.actions.exit', {});
 ifEnd(g);
 g = ifStart(ACTION, IS, 'map');
+recordLeaving(text('Searched the map for ', D('place')));
 const mpU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('place')), UUID: mpU });
 const gGm2 = ifStart(text(variable('Apps')), CONTAINS, 'Google Maps');
 act('is.workflow.actions.openurl', { WFInput: tok('comgooglemaps://?q=', out(mpU, 'URL Encoded Text')) });
@@ -1636,10 +1649,14 @@ g = ifStart(ACTION, IS, 'findcar');
 const fcarU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-parked.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: fcarU });
 const CAR = out(fcarU, 'File');
 const gCar = ifStart(CAR, HAS_VALUE);
+recordLeaving('Directions to the parked car');
 const gGm3 = ifStart(text(variable('Apps')), CONTAINS, 'Google Maps');
 // open Google Maps first: CarPlay only follows the link once the app is running
+logStep('opening Google Maps');
 act('is.workflow.actions.openapp', { WFAppIdentifier: 'com.google.Maps', WFSelectedApp: { BundleIdentifier: 'com.google.Maps', Name: 'Google Maps', TeamIdentifier: 'EQHXZ8M8AV' } }); act('is.workflow.actions.delay', { WFDelayTime: 1 });
+logStep('Google Maps opened, sending the route');
 act('is.workflow.actions.openurl', { WFInput: tok('https://www.google.com/maps/dir/?api=1&destination=', text(CAR), '&travelmode=walking&dir_action=navigate') });
+logStep('route sent');
 ifElse(gGm3);
 act('is.workflow.actions.openurl', { WFInput: tok('maps://?daddr=', text(CAR), '&dirflg=w') });
 ifEnd(gGm3);
