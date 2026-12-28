@@ -82,6 +82,7 @@ const CASES = [
   C('yes', { action: 'message', fields: { to: '^Max$', body: 'late' } }, 'Me: text Max I\'m running late\nClaude: To Max: I\'m running late. Send it?'),
   C('move it to 4', { action: 'editevent', fields: { start: '^2026-12-21 16:00$' } }, 'Me: when is my dentist appointment\nClaude: Your dentist appointment is on Monday at 3 PM.'),
   C('shut down the linux box', { action: 'machine', fields: { machine: '^linux$', command: '^shutdown$' } }),
+  C('turn off media server. turn off shutdown linux.', { action: 'machine', fields: { machine: '^linux$', command: '^shutdown$' } }),
   C('shut down the media server', { action: 'machine', fields: { machine: '^linux$', command: '^jellyfin-stop$' } }),
   C('shut down the windows box', { action: 'machine', fields: { machine: '^windows$', command: '^shutdown$' } }),
   C('rescan the jellyfin libraries', { action: 'machine', fields: { machine: '^linux$', command: '^jellyfin-scan$' } }),

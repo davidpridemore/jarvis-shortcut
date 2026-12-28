@@ -850,7 +850,8 @@ const recordLeaving = what => {
 };
 // one log line per step: Shortcuts stops without an error when iOS refuses to open an app or link (locked phone, CarPlay),
 // so the last line in jarvis-log.txt shows which step it was
-const logStep = (...t) => { if (!TEST) appendFile('jarvis-log.txt', text('Maps: ', ...t, '\n')); };
+const logLine = (...t) => { if (!TEST) appendFile('jarvis-log.txt', text(...t, '\n')); };
+const logStep = (...t) => logLine('Maps: ', ...t);
 
 // log every turn to jarvis-log.txt (Shortcuts folder) so problems talking to Jarvis can be reviewed later
 if (!TEST) appendFile('jarvis-log.txt', text('=== ', TODAY, ' | listen ', variable('Listen'), ' | voice ', variable('Voice'), ' | ai ', variable('AI'), ' | answered ', variable('Brain'), '\nHeard: ', DICTATED, '\nReply: ', variable('Reply'), '\n'));
@@ -1939,10 +1940,14 @@ ifElse(gSph);
 markTrying(MKEY);
 // argument lines: find, title, year (jellyfin-identify), then value (volume level, media key, the computer to wake)
 const mB64U = U(); act('is.workflow.actions.base64encode', { WFInput: attach(text(D('find'), '\n', D('title'), '\n', D('year'), '\n', D('value'))), WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None', UUID: mB64U });
+// Shortcuts has no time limit for SSH and can't catch its errors, so these two lines show whether a freeze was the connection:
+// "asking" without "answered" means the computer never came back
+logLine('SSH: asking ', D('machine'), ' to ', D('command'));
 const msshU = U(); act('is.workflow.actions.runsshscript', {
   WFSSHScript: tok(text(D('command'), ' ', out(mB64U, 'Base64 Encoded'))),
   WFSSHHost: tok(text(out(mHstU, 'Matches'))), WFSSHPort: '22', WFSSHUser: tok(text(out(mUsrU, 'Matches'))),
   WFSSHAuthenticationType: 'SSH Key', UUID: msshU });
+logLine('SSH: ', D('machine'), ' answered');
 // screenshot: the computer answers with a base64 JPEG (it starts with /9j/); show it instead of reading it out
 const mJpgU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^\\s*/9j/', text: tok(text(out(msshU, 'Shell Script Result'))), WFMatchTextCaseSensitive: true, UUID: mJpgU });
 const gJpg = ifStart(out(mJpgU, 'Matches'), HAS_VALUE);

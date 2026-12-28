@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { spawnSync, execFileSync } = require('child_process');
 const { YES_PATTERN } = require('../../src/confirm');
 
 // Shortcuts ignores case and reads (?i) itself; JavaScript wants both as flags
@@ -40,4 +40,14 @@ test('shutdown delay on Linux', { skip: process.platform === 'win32' }, () => {
     assert.strictEqual(r.sudo, '', v);
     assert.match(r.said, /^I didn't understand the delay/, v);
   }
+});
+
+test('a Jellyfin stop that hangs still answers the phone within seconds', { skip: process.platform === 'win32' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-jf-'));
+  const sudo = body => fs.writeFileSync(path.join(dir, 'sudo'), '#!/bin/sh\n' + body + '\n', { mode: 0o755 });
+  const run = () => execFileSync('python3', [path.join(__dirname, '..', 'machines', 'linux', 'jellyfin.py'), 'stop'],
+    { env: { ...process.env, PATH: dir + ':' + process.env.PATH }, encoding: 'utf8', timeout: 14000 }).trim();
+  sudo('exit 0'); assert.strictEqual(run(), 'Jellyfin is stopped.');
+  sudo('exit 1'); assert.strictEqual(run(), "I couldn't stop Jellyfin.");
+  sudo('sleep 20; touch "' + dir + '/done"'); assert.match(run(), /still stopping/);
 });

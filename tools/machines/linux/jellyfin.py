@@ -32,6 +32,7 @@ def settings():
 
 
 CFG = settings()
+WAIT = 8  # seconds to wait for Jellyfin to stop or start before answering
 
 
 def api(method, path, query=None, body=None):
@@ -53,7 +54,13 @@ def service(verb):
         cmd = ["docker", verb, CFG["JELLYFIN_CONTAINER"]]
     else:
         cmd = ["sudo", "-n", "/usr/bin/systemctl", verb, "jellyfin"]
-    ok = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    # systemctl waits until Jellyfin is really down, which can take long, and the phone hangs silently for all of it.
+    # So answer after a few seconds; in its own session, the command goes on after this script ends.
+    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        ok = p.wait(timeout=WAIT) == 0
+    except subprocess.TimeoutExpired:
+        return "Jellyfin is still %s. Give it a minute." % ("stopping" if verb == "stop" else "starting")
     if verb == "stop":
         return "Jellyfin is stopped." if ok else "I couldn't stop Jellyfin."
     return "Jellyfin is starting." if ok else "I couldn't start Jellyfin."
