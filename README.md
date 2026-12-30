@@ -195,6 +195,8 @@ command from its `commands` folder by name. Claude picks the name; it can never 
    ```
    It turns on Windows' OpenSSH Server and lets only Tailscale devices reach SSH and Ollama. Photos from the
    phone go to `Pictures\Jarvis` (or `PHOTOS_DIR=` in `C:\ProgramData\jarvis\photos.env`).
+   Before connecting, Jarvis checks that Tailscale is on (and turns it on if not; iOS then disconnects any other VPN).
+   At home with a FRITZ!Box set up for waking, it also checks that the computer is on. If something is wrong, it says so.
 5. Say a command. The first time Jarvis asks for that computer's login (`user@name`, as printed by the
    install script) and saves it in `jarvis-machines.txt`, one line per computer:
    ```

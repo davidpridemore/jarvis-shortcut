@@ -1732,7 +1732,6 @@ g = ifStart(ACTION, IS, 'machine');
 // Optional lines: "url: http://..." for a box that isn't at the default address, "url: none" to wake through the media server.
 const FZ_DEFAULT = 'http://192.168.178.1:49000';
 act('is.workflow.actions.setvariable', { WFInput: attach(text('ssh')), WFVariableName: 'Route' });
-const gWk = ifStart(text(D('command')), IS, 'wake');
 const fzOpU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-fritz.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: fzOpU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(fzOpU, 'File'))), WFVariableName: 'FritzCfg' });
 // src/fritz.local.txt (gitignored, personal builds only): the same lines, written to the phone if it has no jarvis-fritz.txt yet
@@ -1757,6 +1756,19 @@ if (fs.existsSync(fzSeedFile)) {
     }
   }
 }
+const gWk = ifStart(text(D('command')), IS, 'wake');
+// what the box knows about the computer with the address in FzMac, as text (see fzActive below)
+const fzHostEntry = baseT => {
+  const qBody = text('<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:GetSpecificHostEntry xmlns:u="urn:dslforum-org:service:Hosts:1"><NewMACAddress>', variable('FzMac'), '</NewMACAddress></u:GetSpecificHostEntry></s:Body></s:Envelope>');
+  const qU = U(); act('is.workflow.actions.downloadurl', {
+    WFURL: tok(text(baseT, '/upnp/control/hosts')), WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(qBody),
+    WFHTTPHeaders: dictField([['Content-Type', tok('text/xml; charset="utf-8"')], ['SOAPACTION', tok('"urn:dslforum-org:service:Hosts:1#GetSpecificHostEntry"')]]),
+    ShowWhenRun: false, UUID: qU });
+  // the answer may come back as a file, so read its text first
+  const qtU = U(); act('is.workflow.actions.detect.text', { WFInput: attach(out(qU, 'Contents of URL')), UUID: qtU });
+  return text(out(qtU, 'Text'));
+};
+const fzMatch = (t, re) => { const u = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: re, text: tok(t), WFMatchTextCaseSensitive: false, UUID: u }); return out(u, 'Matches'); };
 // no settings yet (public builds, or a phone set up before this): ask once whether there's a FRITZ!Box at all,
 // so people without one never send a wake request to an address that isn't there
 // (an empty Text still counts as a value in Shortcuts, so test a match instead)
@@ -1837,17 +1849,7 @@ speak(fzOkT, 'en-US', 'com.apple.siri.natural.simone');
 // then say whether it came on: the box's host list has an "active" flag per network address (Hosts:1 GetSpecificHostEntry,
 // no login on the home network; asking by IP address needs one). A computer that was just shut down may still be listed
 // as active for a short while, so a computer that's active right away gets its own answer.
-const fzActive = () => {
-  const qBody = text('<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:GetSpecificHostEntry xmlns:u="urn:dslforum-org:service:Hosts:1"><NewMACAddress>', variable('FzMac'), '</NewMACAddress></u:GetSpecificHostEntry></s:Body></s:Envelope>');
-  const qU = U(); act('is.workflow.actions.downloadurl', {
-    WFURL: tok(text(out(fzBaseU, 'Updated Text'), '/upnp/control/hosts')), WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(qBody),
-    WFHTTPHeaders: dictField([['Content-Type', tok('text/xml; charset="utf-8"')], ['SOAPACTION', tok('"urn:dslforum-org:service:Hosts:1#GetSpecificHostEntry"')]]),
-    ShowWhenRun: false, UUID: qU });
-  // the answer may come back as a file, so read its text first
-  const qtU = U(); act('is.workflow.actions.detect.text', { WFInput: attach(out(qU, 'Contents of URL')), UUID: qtU });
-  const qmU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '<NewActive>\\s*1\\s*<', text: tok(text(out(qtU, 'Text'))), WFMatchTextCaseSensitive: false, UUID: qmU });
-  return out(qmU, 'Matches');
-};
+const fzActive = () => fzMatch(fzHostEntry(out(fzBaseU, 'Updated Text')), '<NewActive>\\s*1\\s*<');
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'FzUp' });
 const gFzWas = ifStart(fzActive(), HAS_VALUE);
 act('is.workflow.actions.setvariable', { WFInput: attach(text('was')), WFVariableName: 'FzUp' });
@@ -1911,6 +1913,63 @@ const mDnT = text(D('machine'), " didn't answer a few minutes ago, so I'm not tr
 speak(mDnT, 'en-US', 'com.apple.siri.natural.simone');
 act('is.workflow.actions.setvariable', { WFInput: attach(mDnT), WFVariableName: 'Said' });
 ifElse(gMDown);
+// Shortcuts can't catch a failed SSH call and has no time limit for one: it just hangs. So check what can be checked
+// first, and say what's wrong. Only a clear "no" stops here; when a check can't tell, Jarvis tries SSH as before.
+act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'CantReach' });
+// 1. is the computer on? The FRITZ!Box knows, if it is set up for waking (jarvis-fritz.txt has this computer's address)
+// and the phone is on the box's network: its own address then starts like the box's. (Asking the box from elsewhere would fail.)
+const pfMacU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: tok(text('(?im)(?<=^', D('machine'), '[ \\t]{0,9}=[ \\t]{0,9})([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}')), text: tok(text(variable('FritzCfg'))), WFMatchTextCaseSensitive: false, UUID: pfMacU });
+const pfMacFU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(pfMacU, 'Matches')), WFItemSpecifier: 'First Item', UUID: pfMacFU });
+const gPfMac = ifStart(out(pfMacFU, 'Item from List'), HAS_VALUE);
+act('is.workflow.actions.setvariable', { WFInput: attach(out(pfMacFU, 'Item from List')), WFVariableName: 'FzMac' });
+// the box's address: the "url:" line comes first if there is one, else the default ("url: none" leaves no network to compare)
+const pfNet = fzMatch(text(variable('FritzCfg'), '\nurl: ' + FZ_DEFAULT), '(?im)(?<=^url:[ \\t]{0,9})\\S+');
+const pfUrlU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(pfNet), WFItemSpecifier: 'First Item', UUID: pfUrlU });
+const pfBaseU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(out(pfUrlU, 'Item from List'))), WFReplaceTextFind: '/+$', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: pfBaseU });
+const pfPre = fzMatch(text(out(pfBaseU, 'Updated Text')), '(?<=://)\\d+\\.\\d+\\.\\d+\\.');
+const gPfPre = ifStart(pfPre, HAS_VALUE);
+const pfIpU = U(); act('is.workflow.actions.getipaddress', { WFIPAddressSourceOption: 'Local', WFIPAddressTypeOption: 'IPv4', UUID: pfIpU });
+const gPfHome = ifStart(text(' ', out(pfIpU, 'Current IP Address')), CONTAINS, tok(' ', pfPre));
+downCheck('fritzbox');
+const gPfDn = ifStart(text(variable('IsDown')), IS, 'yes');
+ifElse(gPfDn);
+markTrying('fritzbox');
+const pfEntry = fzHostEntry(out(pfBaseU, 'Updated Text'));
+markAnswered('fritzbox');
+const gPfOff = ifStart(fzMatch(pfEntry, '<NewActive>\\s*0\\s*<'), HAS_VALUE);
+act('is.workflow.actions.setvariable', { WFInput: attach(text(D('machine'), ' looks off or asleep, so I can\'t reach it. Say "turn on ', D('machine'), '" to wake it.')), WFVariableName: 'CantReach' });
+ifEnd(gPfOff);
+ifEnd(gPfDn);
+ifEnd(gPfHome);
+ifEnd(gPfPre);
+ifEnd(gPfMac);
+// 2. is Tailscale on? Ask the Tailscale app; if it says no, turn it on and give it up to about 15 seconds.
+// "connected" reads as Yes or No in the phone's language.
+const tsIntent = id => { const u = U(); act('io.tailscale.ipn.ios.' + id, { AppIntentDescriptor: { TeamIdentifier: 'W5364U7YZB', BundleIdentifier: 'io.tailscale.ipn.ios', Name: 'Tailscale', AppIntentIdentifier: id }, ShowWhenRun: false, UUID: u }); return u; };
+const tsOff = () => fzMatch(text({ ...out(tsIntent('GetStatusIntent'), 'Status'), Aggrandizements: prop('connected') }), '(?i)^\\s*(no|false|0|nein|non|não|nee|nie|hayır|いいえ)\\s*$');
+const gPfOn = ifStart(fzMatch(text(variable('CantReach')), '\\S'), NO_VALUE);
+const gTs = ifStart(tsOff(), HAS_VALUE);
+speak('Turning on Tailscale.', 'en-US', 'com.apple.siri.natural.simone');
+tsIntent('ConnectIntent');
+act('is.workflow.actions.setvariable', { WFInput: attach(text('no')), WFVariableName: 'TsUp' });
+const tsG = U(); act('is.workflow.actions.repeat.count', { GroupingIdentifier: tsG, WFRepeatCount: 5, WFControlFlowMode: 0 });
+const gTsW = ifStart(text(variable('TsUp')), IS, 'no');
+act('is.workflow.actions.delay', { WFDelayTime: 3 });
+const gTsN = ifStart(tsOff(), NO_VALUE);
+act('is.workflow.actions.setvariable', { WFInput: attach(text('yes')), WFVariableName: 'TsUp' });
+ifEnd(gTsN);
+ifEnd(gTsW);
+act('is.workflow.actions.repeat.count', { UUID: U(), GroupingIdentifier: tsG, WFControlFlowMode: 2 });
+const gTsF = ifStart(text(variable('TsUp')), IS, 'no');
+act('is.workflow.actions.setvariable', { WFInput: attach(text('Tailscale is off on your phone and I couldn\'t turn it on, so I can\'t reach ', D('machine'), '. Open Tailscale, connect it, and ask me again.')), WFVariableName: 'CantReach' });
+ifEnd(gTsF);
+ifEnd(gTs);
+ifEnd(gPfOn);
+const gCant = ifStart(fzMatch(text(variable('CantReach')), '\\S'), HAS_VALUE);
+logLine('SSH: not tried: ', variable('CantReach'));
+speak(text(variable('CantReach')), 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('CantReach'))), WFVariableName: 'Said' });
+ifElse(gCant);
 // markTrying comes right before the SSH call and after the photo picker: cancelling the picker stops the shortcut,
 // and the computer must not count as off because of that
 // save-photos: the photo picker or the latest photos, each sent as the input of its own SSH call
@@ -1980,6 +2039,7 @@ ifEnd(gMo);
 ifEnd(gJpg);
 markAnswered(MKEY);
 ifEnd(gSph);
+ifEnd(gCant);
 ifEnd(gMDown);
 ifEnd(gFz);
 ifEnd(g);
