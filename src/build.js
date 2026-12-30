@@ -254,7 +254,8 @@ if (TEST) {
 }
 const dateU = U(); act('is.workflow.actions.date', { UUID: dateU });
 const NOW = out(dateU, 'Date');
-const fdU = U(); act('is.workflow.actions.format.date', { WFDateFormatStyle: 'Custom', WFDateFormat: 'EEEE, MMMM d, yyyy, h:mm a', UUID: fdU, WFDate: tok(NOW) });
+const TODAY_FORMAT = { WFDateFormatStyle: 'Custom', WFDateFormat: 'EEEE, MMMM d, yyyy, h:mm a' };
+const fdU = U(); act('is.workflow.actions.format.date', { ...TODAY_FORMAT, UUID: fdU, WFDate: tok(NOW) });
 const TODAY = out(fdU, 'Formatted Date');
 
 const listU = U(); act('is.workflow.actions.list', { WFItems: ['0', '1', '2', '3', '4', '5', '6'], UUID: listU });
@@ -547,8 +548,11 @@ if (!TEST && SYNC_URL) {
 
 // Inside the main Repeat loop, a nested Repeat with Each names its item "Repeat Item 2" ("Repeat Item" would be the last item of an earlier loop).
 // ---------- LOOP ----------
+// Silence or "stop" ends a conversation. This limit only stops a runaway loop (background talk or TV heard as requests);
+// at 10 it cut real conversations off without a word right after an answer.
+const MAX_TURNS = 100;
 const loopG = U();
-act('is.workflow.actions.repeat.count', { GroupingIdentifier: loopG, WFRepeatCount: TEST ? 60 : 10, WFControlFlowMode: 0 });
+act('is.workflow.actions.repeat.count', { GroupingIdentifier: loopG, WFRepeatCount: TEST ? 60 : MAX_TURNS, WFControlFlowMode: 0 });
 
 let DICTATED;
 if (TEST) {
@@ -659,7 +663,11 @@ if (TEST) {
   g = ifStart(out(qsU, 'Matches'), HAS_VALUE); speak('Bye.', 'en-US', 'com.apple.siri.natural.simone'); act('is.workflow.actions.exit', {}); ifEnd(g);
 }
 
-const vars = { Languages: variable('Languages'), MainLang: variable('MainLang'), Apps: variable('Apps'), Machines: variable('Machines'), Today: TODAY, Days: DAYS, Events: EVENTS, Reminders: REMINDERS, Lists: LISTS, WeatherNow: WEATHER_NOW, Forecast: FORECAST, History: variable('History'), Dictated: DICTATED };
+// the time of this turn, not of the start: a long conversation would otherwise work out "at 11 PM" from an old time
+const tnU = U(); act('is.workflow.actions.date', { UUID: tnU });
+const tfU = U(); act('is.workflow.actions.format.date', { ...TODAY_FORMAT, UUID: tfU, WFDate: tok(out(tnU, 'Date')) });
+const TURN_TIME = out(tfU, 'Formatted Date');
+const vars = { Languages: variable('Languages'), MainLang: variable('MainLang'), Apps: variable('Apps'), Machines: variable('Machines'), Today: TURN_TIME, Days: DAYS, Events: EVENTS, Reminders: REMINDERS, Lists: LISTS, WeatherNow: WEATHER_NOW, Forecast: FORECAST, History: variable('History'), Dictated: DICTATED };
 // fill the [Name] placeholders (plain text replace, so $ and \\ in the values stay as they are).
 // Dictated and History come last, so words you said can't be mistaken for a placeholder.
 const fillPrompt = tplVar => {
@@ -727,6 +735,8 @@ const askClaude = () => {
   const gOn = ifStart(out(ipU, 'Current IP Address'), HAS_VALUE);
   const gCl = ifStart(text(variable('Apps')), CONTAINS, 'Claude');
   const claudeU = U();
+  // written before the call: "asking" as the last line in the log means Claude's answer never came back to the shortcut
+  if (!TEST) appendFile('jarvis-log.txt', text('Claude: asking at ', TURN_TIME, '\n'));
   act('com.anthropic.claude.ClaudeAppIntentsExtension', {
     message: tok(promptT),
     AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeAppIntentsExtension' },
@@ -854,7 +864,7 @@ const logLine = (...t) => { if (!TEST) appendFile('jarvis-log.txt', text(...t, '
 const logStep = (...t) => logLine('Maps: ', ...t);
 
 // log every turn to jarvis-log.txt (Shortcuts folder) so problems talking to Jarvis can be reviewed later
-if (!TEST) appendFile('jarvis-log.txt', text('=== ', TODAY, ' | listen ', variable('Listen'), ' | voice ', variable('Voice'), ' | ai ', variable('AI'), ' | answered ', variable('Brain'), '\nHeard: ', DICTATED, '\nReply: ', variable('Reply'), '\n'));
+if (!TEST) appendFile('jarvis-log.txt', text('=== ', TURN_TIME, ' | listen ', variable('Listen'), ' | voice ', variable('Voice'), ' | ai ', variable('AI'), ' | answered ', variable('Brain'), '\nHeard: ', DICTATED, '\nReply: ', variable('Reply'), '\n'));
 
 // a plain-text (non-JSON) reply from the local model: just read it out
 g = ifStart(D('action'), NO_VALUE);
@@ -2017,6 +2027,8 @@ g = ifStart(ACTION, IS, 'stop'); act('is.workflow.actions.exit', {}); ifEnd(g);
 recordHistory();
 
 act('is.workflow.actions.repeat.count', { UUID: U(), GroupingIdentifier: loopG, WFControlFlowMode: 2 });
+// only reached at the limit: say so instead of just going quiet
+if (!TEST) speak('That was a long talk, so I stopped listening. Start me again to go on.', 'en-US', 'com.apple.siri.natural.simone');
 
 // ---------- shortcut ----------
 const shortcut = {

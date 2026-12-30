@@ -4,7 +4,7 @@ Jarvis is an Apple Shortcut that replaces most of what you use Siri for. You spe
 Claude app works out what you
 want and answers with a small JSON command, and the shortcut runs that command with native iOS
 actions: calls, messages, alarms, timers, weather, directions, music, phone settings and more.
-It keeps listening for follow-ups for up to 10 turns, so it feels like a conversation.
+It keeps listening for follow-ups until you say stop or stay quiet, so it feels like a conversation.
 
 The shortcut is generated from code (`src/build.js`), so it can be built and signed on
 **Windows or Linux — no Mac needed**.
