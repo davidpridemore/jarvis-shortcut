@@ -1,7 +1,7 @@
 {
   "name": "jarvis-shortcut",
   "version": "0.1.0",
-  "description": "A Claude-powered voice assistant Apple Shortcut, generated from code and signed without a Mac.",
+  "description": "An OpenCode-powered voice assistant Apple Shortcut (with Locally AI fallback), generated from code and signed without a Mac.",
   "private": true,
   "license": "MIT",
   "scripts": {

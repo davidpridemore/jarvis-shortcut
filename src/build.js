@@ -166,7 +166,7 @@ const appendFile = (path, t) => {
   act('is.workflow.actions.documentpicker.save', { WFInput: attach(text(out(cU, 'Combined Text'))), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: path });
 };
 // ---------- TEST CASES (Jarvis Test) ----------
-// Each is the JSON Claude would return. "test" is a label shown in the picker.
+// Each is the JSON the model would return. "test" is a label shown in the picker.
 function TEST_CASES(C) {
   const j = (label, rest, ...extra) => ['{"test":"' + label + '",' + rest, ...extra];
   const say = (msg) => '"say":"' + msg + '","lang":"en"}';
@@ -219,7 +219,7 @@ function TEST_CASES(C) {
     j('51 Denglish mode off', '"action":"listen","mode":"en",' + say('Back to English.')),
     j('52 Read messages', '"action":"inbox","question":"Read my unread messages",' + say('Checking your messages.')),
     j('53 Use Locally AI', '"action":"assistant","name":"locally",' + say('Okay, Locally AI answers first now.')),
-    j('54 Use Claude', '"action":"assistant","name":"claude",' + say('Okay, Claude answers first again.')),
+    j('54 Use OpenCode', '"action":"assistant","name":"opencode",' + say('Okay, OpenCode answers first now.')),
     j('55 Mixed voices', '"action":"say","parts":[{"lang":"en","text":"In German you would say:"},{"lang":"de","text":"Wo ist der Bahnhof?"},{"lang":"en","text":"and in Spanish:"},{"lang":"es","text":"¿Dónde está la estación?"}],' + say('In German you would say: Wo ist der Bahnhof? And in Spanish: ¿Dónde está la estación?')),
     j('56 German voice for everything', '"action":"voice","name":"de",' + say('Okay, the German voice reads everything now.')),
     j('57 Normal voices', '"action":"voice","name":"auto",' + say('Okay, every language in its own voice again.')),
@@ -231,7 +231,7 @@ function TEST_CASES(C) {
     j('64 Remove reminder', '"action":"removereminder","titles":["First item"],"mode":"remove",' + say('Removed First item.')),
     j('65 Check off reminder', '"action":"removereminder","titles":["Second item"],"mode":"complete",' + say('Checked off Second item.')),
     j('66 Use my PC (asks for address and model once)', '"action":"assistant","name":"pc",' + say('Okay, your PC answers first now.')),
-    j('67 Use Claude again', '"action":"assistant","name":"claude",' + say('Okay, Claude answers first again.')),
+    j('67 Use OpenCode again', '"action":"assistant","name":"opencode",' + say('Okay, OpenCode answers first again.')),
     j('68 Debug on', '"action":"debug","state":"on",' + say('Debug mode is on.')),
     j('70 Web search', '"action":"search","query":"Kita Gebühren 2027",' + say('Let me look that up.')),
     j('69 Debug off', '"action":"debug","state":"off",' + say('Debug mode is off.')),
@@ -241,8 +241,8 @@ function TEST_CASES(C) {
     j('40 Map search', '"action":"map","place":"pharmacy",' + say('Finding a pharmacy.')),
     j('41 Open link', '"action":"open","url":"https://example.com",' + say('Opening a website.')),
     j('42 Take photo', '"action":"camera",' + say('Say cheese.')),
-    j('43 Claude camera', '"action":"look",' + say('Opening Claude camera.')),
-    j('44 Claude voice mode', '"action":"chat",' + say('Opening Claude voice mode.')),
+    j('43 OpenCode camera', '"action":"look",' + say('Taking a look.')),
+    j('44 Conversation mode', '"action":"chat",' + say('Go ahead, I am listening.')),
     j('45 Setup apps', '"action":"setup",' + say('Pick your apps.')),
   ];
 }
@@ -311,7 +311,7 @@ const hfU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath:
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(hfU, 'File'))), WFVariableName: 'History' });
 
 // which optional apps are installed: asked once, saved in the Shortcuts folder as jarvis-apps.txt
-const APP_CHOICES = ['Claude', 'Locally AI', 'Google Maps', 'Spotify', 'WhatsApp', 'Signal', 'Proton VPN', 'Groq (mixed-language listening)', 'Jarvis Transcribe (mixed-language listening on the phone)'];
+const APP_CHOICES = ['Locally AI', 'Google Maps', 'Spotify', 'WhatsApp', 'Signal', 'Proton VPN', 'Groq (mixed-language listening)', 'Jarvis Transcribe (mixed-language listening on the phone)'];
 function setupApps() {
   const lU = U(); act('is.workflow.actions.list', { WFItems: APP_CHOICES, UUID: lU });
   const chU = U(); act('is.workflow.actions.choosefromlist', { WFInput: attach(out(lU, 'List')), WFChooseFromListActionPrompt: 'Jarvis setup: which of these apps do you have?', WFChooseFromListActionSelectMultiple: true, UUID: chU });
@@ -386,9 +386,14 @@ for (const app of ['Groq', 'Jarvis Transcribe']) {
 }
 ifEnd(g);
 
-// main assistant: "claude" (default) or "locally", saved in jarvis-ai.txt
+// main assistant: "opencode" (default), "locally", "pc" or "groq", saved in jarvis-ai.txt.
+// Any unrecognized or empty value defaults to "opencode".
 const aiU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-ai.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: aiU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(aiU, 'File'))), WFVariableName: 'AI' });
+const aiKnownU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^(opencode|locally|pc|groq)$', text: tok(variable('AI')), WFMatchTextCaseSensitive: false, UUID: aiKnownU });
+const gAiDefault = ifStart(out(aiKnownU, 'Matches'), NO_VALUE);
+act('is.workflow.actions.setvariable', { WFInput: attach(text('opencode')), WFVariableName: 'AI' });
+ifEnd(gAiDefault);
 // computers that didn't answer lately (see downCheck)
 const dnU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-down.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: dnU });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(out(dnU, 'File'))), WFVariableName: 'DownCfg' });
@@ -423,6 +428,53 @@ const pcField = (name, varName) => {
   act('is.workflow.actions.setvariable', { WFInput: attach(out(fi, 'Item from List')), WFVariableName: varName });
 };
 pcField('url', 'PcUrl'); pcField('model', 'PcModel'); pcField('key', 'PcKey'); pcField('prompt', 'PcPrompt');
+
+// OpenCode server (opencode serve, or OpenCode's remote server). Saved in jarvis-opencode.txt:
+//   url: http://your-pc:4096
+//   password: your server password
+// The server username is OpenCode's default "opencode". A trailing slash on url is stripped.
+const ocU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-opencode.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: ocU });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(out(ocU, 'File'))), WFVariableName: 'OcCfg' });
+const ocField = (name, varName) => {
+  const m = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?im)(?<=^' + name + ':[ \\t]{0,9})\\S+', text: tok(text(variable('OcCfg'))), WFMatchTextCaseSensitive: false, UUID: m });
+  const fi = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(m, 'Matches')), WFItemSpecifier: 'First Item', UUID: fi });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(fi, 'Item from List')), WFVariableName: varName });
+};
+ocField('url', 'OcUrl'); ocField('password', 'OcPass');
+// Optional fallback model on the OpenCode server when the default (OpenCode Go) model fails or is out of
+// quota: provider/model, e.g. google/gemini-3.1-flash-lite (paid API key, tested to follow the Jarvis prompt)
+// or opencode/deepseek-v4.1-flash-free (free, when the OpenCode free limit is not reached).
+act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'OcFallback' });
+const fbMU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?im)(?<=^fallback:[ \\t]{0,9})\\S+', text: tok(text(variable('OcCfg'))), WFMatchTextCaseSensitive: false, UUID: fbMU });
+const gFbHas = ifStart(out(fbMU, 'Matches'), HAS_VALUE);
+const fbFU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(fbMU, 'Matches')), WFItemSpecifier: 'First Item', UUID: fbFU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(fbFU, 'Item from List')), WFVariableName: 'OcFallback' });
+ifEnd(gFbHas);
+const gFbDef = ifStart(variable('OcFallback'), NO_VALUE);
+act('is.workflow.actions.setvariable', { WFInput: attach(text('google/gemini-3.1-flash-lite')), WFVariableName: 'OcFallback' });
+ifEnd(gFbDef);
+const fbPU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '^[^/]+', text: tok(variable('OcFallback')), WFMatchTextCaseSensitive: false, UUID: fbPU });
+const fbPFU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(fbPU, 'Matches')), WFItemSpecifier: 'First Item', UUID: fbPFU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(fbPFU, 'Item from List')), WFVariableName: 'OcFbProv' });
+const fbIU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?<=^[^/]+/).+$', text: tok(variable('OcFallback')), WFMatchTextCaseSensitive: false, UUID: fbIU });
+const fbIFU = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(fbIU, 'Matches')), WFItemSpecifier: 'First Item', UUID: fbIFU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(fbIFU, 'Item from List')), WFVariableName: 'OcFbModel' });
+
+if (!TEST) {
+  const gNoOc = ifStart(variable('OcUrl'), NO_VALUE);
+  const ocUrlAskU = U();
+  act('is.workflow.actions.ask', { WFAskActionPrompt: 'OpenCode server URL (for example http://your-pc:4096 or your OpenCode remote URL)', WFAskActionDefaultAnswer: 'http://YOUR-PC:4096', WFInputType: 'Text', UUID: ocUrlAskU });
+  const ocPassAskU = U();
+  act('is.workflow.actions.ask', { WFAskActionPrompt: 'OpenCode server password (OPENCODE_PASSWORD / the password printed by opencode serve)', WFInputType: 'Text', UUID: ocPassAskU });
+  const ocCfgText = text('url: ', out(ocUrlAskU, 'Provided Input'), '\npassword: ', out(ocPassAskU, 'Provided Input'), '\n');
+  act('is.workflow.actions.documentpicker.save', { WFInput: attach(ocCfgText), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-opencode.txt' });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(ocUrlAskU, 'Provided Input')), WFVariableName: 'OcUrl' });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(ocPassAskU, 'Provided Input')), WFVariableName: 'OcPass' });
+  ifEnd(gNoOc);
+}
+const ocTrimU = U();
+act('is.workflow.actions.text.replace', { WFInput: tok(variable('OcUrl')), WFReplaceTextFind: '/+$', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: ocTrimU });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(ocTrimU, 'Updated Text')), WFVariableName: 'OcBase' });
 
 // debug: "on" = say which AI answered after each reply (jarvis-debug.txt)
 const dbU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-debug.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: dbU });
@@ -460,11 +512,13 @@ const promptFile = promptFileName(__dirname);
 console.log('prompt: src/' + promptFile);
 const PROMPT = readSrc(promptFile);
 const LITE = readSrc('prompt.lite.txt');
-checkPromptVars(PROMPT, promptFile); checkPromptVars(LITE, 'prompt.lite.txt');
+const LOCAL = readSrc('prompt.locally.txt');
+checkPromptVars(PROMPT, promptFile); checkPromptVars(LITE, 'prompt.lite.txt'); checkPromptVars(LOCAL, 'prompt.locally.txt');
 act('is.workflow.actions.setvariable', { WFInput: attach(text(PROMPT)), WFVariableName: 'PromptTpl' });
 act('is.workflow.actions.setvariable', { WFInput: attach(text(LITE)), WFVariableName: 'LiteTpl' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(LOCAL)), WFVariableName: 'LocallyTpl' });
 act('is.workflow.actions.setvariable', { WFInput: attach(text('built in')), WFVariableName: 'PromptFrom' });
-// take prompt/lite from a jarvis.json dictionary (a missing "lite" keeps the one we have)
+// take prompt/lite/locally from a jarvis.json dictionary (a missing key keeps the one we have)
 const usePrompts = (dictOut, from) => {
   const gPr = ifStart(dictOut('prompt'), HAS_VALUE);
   act('is.workflow.actions.setvariable', { WFInput: attach(text(dictOut('prompt'))), WFVariableName: 'PromptTpl' });
@@ -473,6 +527,9 @@ const usePrompts = (dictOut, from) => {
   const gLi = ifStart(dictOut('lite'), HAS_VALUE);
   act('is.workflow.actions.setvariable', { WFInput: attach(text(dictOut('lite'))), WFVariableName: 'LiteTpl' });
   ifEnd(gLi);
+  const gLo = ifStart(dictOut('locally'), HAS_VALUE);
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(dictOut('locally'))), WFVariableName: 'LocallyTpl' });
+  ifEnd(gLo);
 };
 if (!TEST && SYNC_URL) {
   // the copy saved by the last successful fetch
@@ -658,7 +715,7 @@ if (TEST) {
   // noise: nothing with 2+ letters, or a known Whisper silence phrase -> end quietly
   const nzU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^(?!.*(untertitel|amara\\.org|subtitles by|www\\.)).*\\p{L}{2}', text: tok(DICTATED), WFMatchTextCaseSensitive: false, UUID: nzU });
   g = ifStart(out(nzU, 'Matches'), NO_VALUE); act('is.workflow.actions.exit', {}); ifEnd(g);
-  // instant stop: a bare stop word ends Jarvis without asking Claude
+  // instant stop: a bare stop word ends Jarvis without asking the model
   const qsU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^\\W*((ok|okay|alright|gut|ja|vale|bueno)\\W+)?(stop|stopp|cancel|quit|exit|end|abort|never ?mind|that\'?s all|thanks|thank you|bye|abbrechen|beenden|ende|aufhören|halt|danke|tschüss|fertig|das war\'?s|para|basta|cancelar|cancela|gracias|adiós|adios|listo|ya está)\\W*$', text: tok(DICTATED), WFMatchTextCaseSensitive: false, UUID: qsU });
   g = ifStart(out(qsU, 'Matches'), HAS_VALUE); speak('Bye.', 'en-US', 'com.apple.siri.natural.simone'); act('is.workflow.actions.exit', {}); ifEnd(g);
 }
@@ -668,12 +725,30 @@ const tnU = U(); act('is.workflow.actions.date', { UUID: tnU });
 const tfU = U(); act('is.workflow.actions.format.date', { ...TODAY_FORMAT, UUID: tfU, WFDate: tok(out(tnU, 'Date')) });
 const TURN_TIME = out(tfU, 'Formatted Date');
 const vars = { Languages: variable('Languages'), MainLang: variable('MainLang'), Apps: variable('Apps'), Machines: variable('Machines'), Today: TURN_TIME, Days: DAYS, Events: EVENTS, Reminders: REMINDERS, Lists: LISTS, WeatherNow: WEATHER_NOW, Forecast: FORECAST, History: variable('History'), Dictated: DICTATED };
+// Small trimmed pieces of the context for Locally AI (Gemma 4 E2B on the phone): the full lite prompt
+// plus 60 reminders, 7 forecast days and 2500 chars of history can exceed its message limit ("your message is too long").
+const clipText = (t, pattern) => {
+  const u = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: pattern, text: tok(t), WFMatchTextCaseSensitive: false, UUID: u });
+  const c = U(); act('is.workflow.actions.text.combine', { text: attach(out(u, 'Matches')), WFTextSeparator: 'Custom', WFTextCustomSeparator: '', UUID: c });
+  return text(out(c, 'Combined Text'));
+};
+const clipHead = (t, n) => clipText(t, '^[\\s\\S]{0,' + n + '}');
+const clipTail = (t, n) => clipText(t, '[\\s\\S]{0,' + n + '}$');
+const clipLines = (t, n) => clipText(t, '^[^\\n]*(?:\\n[^\\n]*){0,' + (n - 1) + '}');
+const localVars = Object.assign({}, vars, {
+  Days: clipLines(DAYS, 4),
+  Events: clipHead(EVENTS, 500),
+  Reminders: clipHead(REMINDERS, 900),
+  Lists: clipHead(LISTS, 300),
+  Forecast: clipLines(FORECAST, 3),
+  History: clipTail(variable('History'), 700),
+});
 // fill the [Name] placeholders (plain text replace, so $ and \\ in the values stay as they are).
 // Dictated and History come last, so words you said can't be mistaken for a placeholder.
-const fillPrompt = tplVar => {
+const fillPrompt = (tplVar, vals = vars) => {
   let cur = text(variable(tplVar));
   for (const name of PROMPT_VARS) {
-    const u = U(); act('is.workflow.actions.text.replace', { WFInput: tok(cur), WFReplaceTextFind: '[' + name + ']', WFReplaceTextReplace: tok(vars[name]), WFReplaceTextRegularExpression: false, WFReplaceTextCaseSensitive: true, UUID: u });
+    const u = U(); act('is.workflow.actions.text.replace', { WFInput: tok(cur), WFReplaceTextFind: '[' + name + ']', WFReplaceTextReplace: tok(vals[name]), WFReplaceTextRegularExpression: false, WFReplaceTextCaseSensitive: true, UUID: u });
     cur = out(u, 'Updated Text');
   }
   return cur;
@@ -694,6 +769,145 @@ const jsonEsc = (t) => {
   }
   return cur;
 };
+
+// OpenCode v2 server API. Each turn creates a tool-denied session, posts the prompt, waits for
+// completion, and pulls the last assistant text part from /message.
+const OC_TEXT_PART_RE = '(?s)\\{\\s*"type"\\s*:\\s*"text"\\s*,\\s*"text"\\s*:\\s*"(?:\\\\.|[^"\\\\])*"\\s*\\}';
+const openCodeAsk = (prompt, opts = {}, model) => {
+  const credT = text('opencode:', variable('OcPass'));
+  const authU = U();
+  act('is.workflow.actions.base64encode', { WFInput: attach(credT), WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None', UUID: authU });
+  const authT = text('Basic ', out(authU, 'Base64 Encoded'));
+  const headers = dictField([
+    ['Content-Type', tok('application/json')],
+    ['Authorization', tok(authT)],
+  ]);
+
+  let imageUri = null;
+  if (opts.image) {
+    const imgU = U();
+    act('is.workflow.actions.base64encode', { WFInput: attach(opts.image), WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None', UUID: imgU });
+    imageUri = text('data:image/jpeg;base64,', out(imgU, 'Base64 Encoded'));
+  }
+
+  const bodyParts = ['{"text":"', jsonEsc(prompt), '"'];
+  if (imageUri) bodyParts.push(',"files":[{"uri":"', imageUri, '","name":"jarvis-camera.jpg"}]');
+  bodyParts.push('}');
+  const promptBody = text(...bodyParts);
+
+  const createBody = model
+    ? text('{"title":"Jarvis","permissions":[{"action":"*","resource":"*","effect":"deny"}],"model":{"providerID":"', model.provider, '","id":"', model.id, '"}}')
+    : text('{"title":"Jarvis","permissions":[{"action":"*","resource":"*","effect":"deny"}]}');
+  const createU = U();
+  act('is.workflow.actions.downloadurl', {
+    WFURL: tok(text(variable('OcBase'), '/api/session')),
+    WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(createBody),
+    WFHTTPHeaders: headers, ShowWhenRun: false, UUID: createU,
+  });
+  const createDataU = U();
+  act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(createU, 'Contents of URL')), WFDictionaryKey: 'data', WFGetDictionaryValueType: 'Value', UUID: createDataU });
+  const sidU = U();
+  act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(createDataU, 'Dictionary Value')), WFDictionaryKey: 'id', WFGetDictionaryValueType: 'Value', UUID: sidU });
+  const sid = out(sidU, 'Dictionary Value');
+
+  const sendU = U();
+  act('is.workflow.actions.downloadurl', {
+    WFURL: tok(text(variable('OcBase'), '/api/session/', sid, '/prompt')),
+    WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(promptBody),
+    WFHTTPHeaders: headers, ShowWhenRun: false, UUID: sendU,
+  });
+
+  const waitU = U();
+  act('is.workflow.actions.downloadurl', {
+    WFURL: tok(text(variable('OcBase'), '/api/experimental/session/', sid, '/wait')),
+    WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(text('{}')),
+    WFHTTPHeaders: headers, ShowWhenRun: false, UUID: waitU,
+  });
+
+  const messagesU = U();
+  act('is.workflow.actions.downloadurl', {
+    WFURL: tok(text(variable('OcBase'), '/api/session/', sid, '/message')),
+    WFHTTPMethod: 'GET', WFHTTPHeaders: headers, ShowWhenRun: false, UUID: messagesU,
+  });
+
+  // A failed turn (for example OpenCode Go out of usage) has an assistant error and no text
+  // part. Leave OcReply empty in that case so the caller moves on to the next brain instead
+  // of asking Shortcuts for the last item of an empty match list, which stops the shortcut.
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'OcReply' });
+  const partU = U();
+  act('is.workflow.actions.text.match', {
+    WFMatchTextPattern: OC_TEXT_PART_RE, text: tok(out(messagesU, 'Contents of URL')),
+    WFMatchTextCaseSensitive: false, UUID: partU,
+  });
+  const gPart = ifStart(out(partU, 'Matches'), HAS_VALUE);
+  const lastPartU = U();
+  act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(partU, 'Matches')), WFItemSpecifier: 'Last Item', UUID: lastPartU });
+  const partDictU = U();
+  act('is.workflow.actions.detect.dictionary', { WFInput: attach(out(lastPartU, 'Item from List')), UUID: partDictU });
+  const partTextU = U();
+  act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(partDictU, 'Dictionary')), WFDictionaryKey: 'text', WFGetDictionaryValueType: 'Value', UUID: partTextU });
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(partTextU, 'Dictionary Value')), WFVariableName: 'OcReply' });
+  ifEnd(gPart);
+  return variable('OcReply');
+};
+
+// Try OpenCode's default model, then the configured fallback model (jarvis-opencode.txt "fallback:" line,
+// default google/gemini-3.1-flash-lite) when the default model returns nothing (quota, outage...).
+const openCodeTry = (prompt, opts = {}) => {
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('OpenCode')), WFVariableName: 'OcBy' });
+  const primary = openCodeAsk(prompt, opts);
+  const needFbU = U();
+  act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(text(primary)), WFMatchTextCaseSensitive: false, UUID: needFbU });
+  const gNeedFb = ifStart(out(needFbU, 'Matches'), NO_VALUE);
+  const gHasFb = ifStart(variable('OcFbProv'), HAS_VALUE);
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('OpenCode (', variable('OcFallback'), ')')), WFVariableName: 'OcBy' });
+  openCodeAsk(prompt, opts, { provider: variable('OcFbProv'), id: variable('OcFbModel') });
+  ifEnd(gHasFb);
+  ifEnd(gNeedFb);
+  return variable('OcReply');
+};
+
+// Free-form secondary AI call (used by read, inbox and look): tries OpenCode first (skipping it
+// for DOWN_MIN minutes if it recently failed to return), then Locally AI on the phone as fallback.
+const askPlainText = (prompt, opts = {}) => {
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SubReply' });
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'SubBy' });
+  const gOc = ifStart(variable('OcBase'), HAS_VALUE);
+  downCheck('opencode-ai');
+  const gOcDown = ifStart(text(variable('IsDown')), IS, 'yes');
+  ifElse(gOcDown);
+  markTrying('opencode-ai');
+  const ocOut = openCodeTry(prompt, opts);
+  const chkOcU = U();
+  act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(text(ocOut)), WFMatchTextCaseSensitive: false, UUID: chkOcU });
+  const gHasOc = ifStart(out(chkOcU, 'Matches'), HAS_VALUE);
+  markAnswered('opencode-ai');
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(ocOut)), WFVariableName: 'SubReply' });
+  act('is.workflow.actions.setvariable', { WFInput: attach(variable('OcBy')), WFVariableName: 'SubBy' });
+  ifEnd(gHasOc);
+  ifEnd(gOcDown);
+  ifEnd(gOc);
+
+  const chkNeedU = U();
+  act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(variable('SubReply')), WFMatchTextCaseSensitive: false, UUID: chkNeedU });
+  const gNeedLoc = ifStart(out(chkNeedU, 'Matches'), NO_VALUE);
+  const gLo = ifStart(text(variable('Apps')), CONTAINS, 'Locally');
+  const locU = U();
+  act('app.locallyai.Locally.AskLocallyIntent', Object.assign({
+    ShowWhenRun: false,
+    AppIntentDescriptor: { TeamIdentifier: 'D65G88RHWN', BundleIdentifier: 'app.locallyai.Locally', Name: 'Locally', AppIntentIdentifier: 'AskLocallyIntent' },
+    model: LOCALLY_MODEL,
+    systemPrompt: '',
+    UUID: locU,
+    prompt: tok(prompt),
+  }, opts.image ? { attachment: attach(opts.image) } : {}));
+  act('is.workflow.actions.setvariable', { WFInput: attach(out(locU, 'Ask Locally AI')), WFVariableName: 'SubReply' });
+  act('is.workflow.actions.setvariable', { WFInput: attach(text('Locally AI')), WFVariableName: 'SubBy' });
+  ifEnd(gLo);
+  ifEnd(gNeedLoc);
+
+  return variable('SubReply');
+};
 if (TEST) {
   act('is.workflow.actions.setvariable', { WFInput: attach(DICTATED), WFVariableName: 'Reply' });
 } else {
@@ -713,12 +927,14 @@ act('is.workflow.actions.setvariable', { WFInput: attach(text('{"action":"listen
 act('is.workflow.actions.setvariable', { WFInput: attach(text('Jarvis (listen)')), WFVariableName: 'Brain' });
 ifEnd(gMxQ);
 const promptT = fillPrompt('PromptTpl');
-// the short prompt (src/prompt.lite.txt) for small or rate-limited models: Groq's free tier, Locally AI, a PC model with "prompt: lite"
+// the short prompt (src/prompt.lite.txt) for small or rate-limited models: Groq's free tier, a PC model with "prompt: lite"
 const promptLiteT = fillPrompt('LiteTpl');
+// Locally AI gets its own shorter template and trimmed context so the on-phone model never refuses a too-long message
+const promptLocallyT = fillPrompt('LocallyTpl', localVars);
 // debug mode: save the exact prompts the AIs get (with the date, weather, calendar...) to jarvis-prompt.txt in the
 // Shortcuts folder, since Locally AI and the other apps don't show what Jarvis sent them
 const gDbgP = ifStart(text(variable('Debug')), IS, 'on');
-act('is.workflow.actions.documentpicker.save', { WFInput: attach(text('=== short prompt (Locally AI, Groq, PC) ===\n', promptLiteT, '\n\n=== full prompt (Claude) ===\n', promptT)), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-prompt.txt' });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(text('=== Locally AI prompt (trimmed) ===\n', promptLocallyT, '\n\n=== short prompt (Groq, PC) ===\n', promptLiteT, '\n\n=== full prompt (OpenCode) ===\n', promptT)), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-prompt.txt' });
 ifEnd(gDbgP);
 
 // keep only the JSON object when the AI adds a line before or after it (plain-text replies stay as they are)
@@ -729,24 +945,27 @@ const keepJson = () => {
   ifEnd(gKj);
 };
 
-const askClaude = () => {
-  // Claude only when it's installed and the phone is online (no external IP = offline; asking Claude offline would stop the shortcut)
-  const ipU = U(); act('is.workflow.actions.getipaddress', { WFIPAddressSourceOption: 'External', WFIPAddressTypeOption: 'IPv4', UUID: ipU });
-  const gOn = ifStart(out(ipU, 'Current IP Address'), HAS_VALUE);
-  const gCl = ifStart(text(variable('Apps')), CONTAINS, 'Claude');
-  const claudeU = U();
-  // written before the call: "asking" as the last line in the log means Claude's answer never came back to the shortcut
-  if (!TEST) appendFile('jarvis-log.txt', text('Claude: asking at ', TURN_TIME, '\n'));
-  act('com.anthropic.claude.ClaudeAppIntentsExtension', {
-    message: tok(promptT),
-    AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeAppIntentsExtension' },
-    UUID: claudeU, ShowWhenRun: false,
-  });
-  act('is.workflow.actions.setvariable', { WFInput: attach(out(claudeU, 'Ask Claude')), WFVariableName: 'Reply' });
+const askOpenCode = () => {
+  const gOc = ifStart(variable('OcBase'), HAS_VALUE);
+  // skip OpenCode for DOWN_MIN minutes if the last attempt failed to return, so Locally AI takes over immediately
+  downCheck('opencode-ai');
+  const gOcDown = ifStart(text(variable('IsDown')), IS, 'yes');
+  ifElse(gOcDown);
+  markTrying('opencode-ai');
+  if (!TEST) appendFile('jarvis-log.txt', text('OpenCode: asking at ', TURN_TIME, '\n'));
+  const ocAns = openCodeTry(promptT);
+  // A failed/quota-limited turn returns no text: keep the down marker (so the next turn
+  // skips OpenCode for DOWN_MIN minutes) and leave Reply empty for the fallback brains.
+  const chkAnsU = U();
+  act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\S', text: tok(text(ocAns)), WFMatchTextCaseSensitive: false, UUID: chkAnsU });
+  const gAns = ifStart(out(chkAnsU, 'Matches'), HAS_VALUE);
+  markAnswered('opencode-ai');
+  act('is.workflow.actions.setvariable', { WFInput: attach(text(ocAns)), WFVariableName: 'Reply' });
   keepJson();
-  act('is.workflow.actions.setvariable', { WFInput: attach(text('Claude')), WFVariableName: 'Brain' });
-  ifEnd(gCl);
-  ifEnd(gOn);
+  act('is.workflow.actions.setvariable', { WFInput: attach(variable('OcBy')), WFVariableName: 'Brain' });
+  ifEnd(gAns);
+  ifEnd(gOcDown);
+  ifEnd(gOc);
 };
 const askLocally = () => {
   const gLo = ifStart(text(variable('Apps')), CONTAINS, 'Locally');
@@ -757,7 +976,7 @@ const askLocally = () => {
     model: LOCALLY_MODEL,
     systemPrompt: '',
     UUID: locU,
-    prompt: tok(promptLiteT),
+    prompt: tok(promptLocallyT),
   });
   act('is.workflow.actions.setvariable', { WFInput: attach(out(locU, 'Ask Locally AI')), WFVariableName: 'Reply' });
   keepJson();
@@ -805,16 +1024,17 @@ const askPC = () => {
   ifEnd(gPcUp);
   ifEnd(gU);
 };
-// Try the main AI (jarvis-ai.txt: claude, pc, groq or locally), then the others in this order, until one returns usable JSON.
-// A failed answer moves on silently. Note: an AI that errors (PC switched off, Claude out of messages) stops the shortcut,
-// because Shortcuts can't catch errors; say "use Claude" / "use my PC" to change the main AI.
-const tailU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text('\nclaude\ngroq\npc\nlocally')), WFReplaceTextFind: tok('\\n', variable('AI'), '(?=\\n|$)'), WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: tailU });
+// Try the main AI (jarvis-ai.txt: opencode, locally, pc or groq), then OpenCode -> Locally AI as fallback,
+// until one returns usable JSON. A failed answer moves on silently; if OpenCode didn't answer last time,
+// downCheck skips it for DOWN_MIN minutes so Locally AI answers right away.
+const tailU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text('\nopencode\nlocally')), WFReplaceTextFind: tok('\\n', variable('AI'), '(?=\\n|$)'), WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: tailU });
 const orderU = U(); act('is.workflow.actions.text.split', { text: tok(text(variable('AI'), out(tailU, 'Updated Text'))), WFTextSeparator: 'New Lines', UUID: orderU });
 const brainG = eachStart(out(orderU, 'Split Text'));
-const okU = U(); act('is.workflow.actions.detect.dictionary', { WFInput: attach(variable('Reply')), UUID: okU });
-const gNeed = ifStart(out(okU, 'Dictionary', key('action')), NO_VALUE);
+// A text match is safe on an empty Reply; parse only once a JSON reply with an action is present.
+const okU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '"action"\\s*:\\s*"', text: tok(variable('Reply')), WFMatchTextCaseSensitive: false, UUID: okU });
+const gNeed = ifStart(out(okU, 'Matches'), NO_VALUE);
 const BR = () => text(variable('Repeat Item 2'));
-let gb = ifStart(BR(), IS, 'claude'); askClaude(); ifEnd(gb);
+let gb = ifStart(BR(), IS, 'opencode'); askOpenCode(); ifEnd(gb);
 gb = ifStart(BR(), IS, 'groq'); askGroq(); ifEnd(gb);
 gb = ifStart(BR(), IS, 'pc'); askPC(); ifEnd(gb);
 gb = ifStart(BR(), IS, 'locally'); askLocally(); ifEnd(gb);
@@ -1246,16 +1466,20 @@ const phU = U(); act('is.workflow.actions.takephoto', { WFCameraCaptureShowPrevi
 act('is.workflow.actions.savetocameraroll', { WFInput: attach(out(phU, 'Photo')) });
 ifEnd(g);
 
-// look: Claude's camera, continues in the Claude app
+// look: capture a photo on iOS and have OpenCode (or Locally AI as fallback) inspect it and speak the answer
 g = ifStart(ACTION, IS, 'look');
-act('com.anthropic.claude.ClaudeCameraCaptureIntent', { AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeCameraCaptureIntent' }, UUID: U() });
-act('is.workflow.actions.exit', {});
+const lkPhotoU = U(); act('is.workflow.actions.takephoto', { WFCameraCaptureShowPreview: true, UUID: lkPhotoU });
+const lkRszU = U(); act('is.workflow.actions.image.resize', { WFImage: attach(out(lkPhotoU, 'Photo')), WFImageResizeKey: 'Longest Edge', WFImageResizeLength: '1600', UUID: lkRszU });
+const lkJpgU = U(); act('is.workflow.actions.image.convert', { WFInput: attach(out(lkRszU, 'Resized Image')), WFImageFormat: 'JPEG', WFImageCompressionQuality: 0.72, WFImagePreserveMetadata: false, UUID: lkJpgU });
+const lkPrompt = text('You are Jarvis, my voice assistant. Inspect the attached photo and answer in 1-5 short spoken sentences, plain text, no lists or markdown. Language: ', D('lang'), '. My request: ', DICTATED);
+const lkAns = askPlainText(lkPrompt, { image: out(lkJpgU, 'Converted Image') });
+speakAs(text(lkAns));
+debugSay(text(variable('SubBy')));
+act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' ', lkAns)), WFVariableName: 'Said' });
 ifEnd(g);
 
-// chat: hand over to Claude voice mode
+// chat: continues the voice conversation right inside Jarvis's loop
 g = ifStart(ACTION, IS, 'chat');
-act('com.anthropic.claude.OpenVoiceModeIntent', { AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'OpenVoiceModeIntent' }, UUID: U() });
-act('is.workflow.actions.exit', {});
 ifEnd(g);
 
 // radio: Spotify's own "Play Radio" action (takes no input; plays a station from your listening)
@@ -1289,7 +1513,7 @@ act('ch.protonmail.vpn.DisconnectVPNIntent', {
 ifElse(gPv2); speak("Proton VPN isn't in your app list. Say setup and tick Proton VPN.", 'en-US', 'com.apple.siri.natural.simone'); ifEnd(gPv2);
 ifEnd(g);
 
-// open: any URL Claude builds (calls, FaceTime, maps, Spotify, WhatsApp, websites, apps)
+// open: any URL the model builds (calls, FaceTime, maps, Spotify, WhatsApp, websites, apps)
 g = ifStart(ACTION, IS, 'music');
 const muU = U(); act('is.workflow.actions.urlencode', { WFInput: tok(D('query')), UUID: muU });
 const gSp = ifStart(text(variable('Apps')), CONTAINS, 'Spotify');
@@ -1545,7 +1769,7 @@ speak("I couldn't recognize that song.", 'en-US', 'com.apple.siri.natural.simone
 ifEnd(gSh);
 ifEnd(g);
 
-// read: text from the camera or the screen, then Claude answers about it
+// read: text from the camera or the screen, then OpenCode (or Groq vision / Locally AI) answers about it
 g = ifStart(ACTION, IS, 'read');
 const SRCK = text(D('source'));
 const gScr = ifStart(SRCK, IS, 'screen');
@@ -1557,13 +1781,9 @@ act('is.workflow.actions.setvariable', { WFInput: attach(out(rpU, 'Photo')), WFV
 ifEnd(gScr);
 const ocrU = U(); act('is.workflow.actions.extracttextfromimage', { WFImage: attach(variable('Img')), UUID: ocrU });
 const gRdL = ifStart(D('list'), HAS_VALUE);
-const rlU = U();
-act('com.anthropic.claude.ClaudeAppIntentsExtension', {
-  message: tok('List the items to buy or do from this text, one short item per line, nothing else: no numbering, no bullets, no comments. Fix obvious OCR errors. Keep the language of the text. Request: ', D('question'), '\n\nText found in the image:\n', out(ocrU, 'Text from Image')),
-  AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeAppIntentsExtension' },
-  UUID: rlU, ShowWhenRun: false,
-});
-const rsplU = U(); act('is.workflow.actions.text.split', { text: tok(out(rlU, 'Ask Claude')), WFTextSeparator: 'New Lines', UUID: rsplU });
+const rlPrompt = text('List the items to buy or do from this text, one short item per line, nothing else: no numbering, no bullets, no comments. Fix obvious OCR errors. Keep the language of the text. Request: ', D('question'), '\n\nText found in the image:\n', out(ocrU, 'Text from Image'));
+const rlAns = askPlainText(rlPrompt);
+const rsplU = U(); act('is.workflow.actions.text.split', { text: tok(rlAns), WFTextSeparator: 'New Lines', UUID: rsplU });
 const rlg = eachStart(out(rsplU, 'Split Text'));
 const rlcU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\p{L}', text: tok(variable('Repeat Item 2')), WFMatchTextCaseSensitive: false, UUID: rlcU });
 const gRlc = ifStart(out(rlcU, 'Matches'), HAS_VALUE);
@@ -1575,43 +1795,14 @@ const rdDone = text('Added to ', D('list'), ': ', out(rjU, 'Combined Text'), '.'
 speakAs(rdDone);
 act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' ', rdDone)), WFVariableName: 'Said' });
 ifElse(gRdL);
-// With Groq, its vision model sees the picture itself (OCR alone made Claude guess that numbers were notification badges).
-// Without Groq, or if Groq gave no answer, Claude gets the OCR text and is told it can't see the picture.
-act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'RdAns' });
-const gRdG = ifStart(text(variable('Apps')), CONTAINS, 'Groq');
-const gRdK = ifStart(variable('GroqKey'), HAS_VALUE);
+// Resize and convert once so OpenCode / Groq / Locally AI can inspect the actual image alongside OCR.
 const rszU = U(); act('is.workflow.actions.image.resize', { WFImage: attach(variable('Img')), WFImageResizeKey: 'Longest Edge', WFImageResizeLength: '1600', UUID: rszU });
 const jpgU = U(); act('is.workflow.actions.image.convert', { WFInput: attach(out(rszU, 'Resized Image')), WFImageFormat: 'JPEG', WFImageCompressionQuality: 0.7, WFImagePreserveMetadata: false, UUID: jpgU });
-const i64U = U(); act('is.workflow.actions.base64encode', { WFInput: attach(out(jpgU, 'Converted Image')), WFEncodeMode: 'Encode', WFBase64LineBreakMode: 'None', UUID: i64U });
 const vqT = text('You are a voice assistant. The image is ', D('source'), ' (screen = a screenshot of my iPhone, camera = a photo I just took). Request: ', D('question'),
-  '\nAnswer in 1-5 short spoken sentences, plain text, no lists or markdown, in language ', D('lang'), '. Only say what you can actually see. If you are not sure what something is, say so instead of guessing.');
-const vbody = text('{"model":"', GROQ_MODEL, '","messages":[{"role":"user","content":[{"type":"text","text":"', jsonEsc(vqT), '"},{"type":"image_url","image_url":{"url":"data:image/jpeg;base64,', out(i64U, 'Base64 Encoded'), '"}}]}],"temperature":0.2,"stream":false}');
-const visU = U(); act('is.workflow.actions.downloadurl', {
-  WFURL: 'https://api.groq.com/openai/v1/chat/completions', WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(vbody),
-  WFHTTPHeaders: dictField([['Content-Type', tok('application/json')], ['Authorization', tok(text('Bearer ', variable('GroqKey')))]]),
-  ShowWhenRun: false, UUID: visU });
-const vchU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(visU, 'Contents of URL')), WFDictionaryKey: 'choices', WFGetDictionaryValueType: 'Value', UUID: vchU });
-const vc1U = U(); act('is.workflow.actions.getitemfromlist', { WFInput: attach(out(vchU, 'Dictionary Value')), WFItemSpecifier: 'First Item', UUID: vc1U });
-const vmsU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(vc1U, 'Item from List')), WFDictionaryKey: 'message', WFGetDictionaryValueType: 'Value', UUID: vmsU });
-const vctU = U(); act('is.workflow.actions.getvalueforkey', { WFInput: attach(out(vmsU, 'Dictionary Value')), WFDictionaryKey: 'content', WFGetDictionaryValueType: 'Value', UUID: vctU });
-// drop a <think> block if the model shows its reasoning
-const vthU = U(); act('is.workflow.actions.text.replace', { WFInput: tok(text(out(vctU, 'Dictionary Value'))), WFReplaceTextFind: '(?s)<think>.*?</think>\\s*', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: vthU });
-act('is.workflow.actions.setvariable', { WFInput: attach(out(vthU, 'Updated Text')), WFVariableName: 'RdAns' });
-act('is.workflow.actions.setvariable', { WFInput: attach(text('Groq vision')), WFVariableName: 'RdBy' });
-ifEnd(gRdK);
-ifEnd(gRdG);
-const rdHasU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '\\p{L}', text: tok(text(variable('RdAns'))), WFMatchTextCaseSensitive: false, UUID: rdHasU });
-const gRdNo = ifStart(out(rdHasU, 'Matches'), NO_VALUE);
-const rcU = U();
-act('com.anthropic.claude.ClaudeAppIntentsExtension', {
-  message: tok('You are a voice assistant. Answer in 1-5 short spoken sentences, plain text, no lists or markdown. Language: ', D('lang'), '. Request: ', D('question'),
-    '\n\nYou can NOT see the image: you only get the text that OCR found in it, line by line, without positions, icons or colors. Work only with that text. Never guess what a number, letter or icon is (an unread count, a badge, a price); if something has no clear meaning, leave it out. If the request needs the picture itself, say you could only read its text.\n\nText found in the image:\n', out(ocrU, 'Text from Image')),
-  AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeAppIntentsExtension' },
-  UUID: rcU, ShowWhenRun: false,
-});
-act('is.workflow.actions.setvariable', { WFInput: attach(out(rcU, 'Ask Claude')), WFVariableName: 'RdAns' });
-act('is.workflow.actions.setvariable', { WFInput: attach(text('Claude, from the text only')), WFVariableName: 'RdBy' });
-ifEnd(gRdNo);
+  '\nAnswer in 1-5 short spoken sentences, plain text, no lists or markdown, in language ', D('lang'), '. Only say what you can actually see. If you are not sure what something is, say so instead of guessing.\n\nOCR text found in the image:\n', out(ocrU, 'Text from Image'));
+const rdAns = askPlainText(vqT, { image: out(jpgU, 'Converted Image') });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(rdAns)), WFVariableName: 'RdAns' });
+act('is.workflow.actions.setvariable', { WFInput: attach(text(variable('SubBy'))), WFVariableName: 'RdBy' });
 speakAs(text(variable('RdAns')));
 debugSay(text(variable('RdBy')));
 // the history keeps the text that was read too, so "where do you see that?" can be answered
@@ -1619,21 +1810,17 @@ act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' (Text read:
 ifEnd(gRdL);
 ifEnd(g);
 
-// inbox: read texts saved by the "Jarvis Inbox" automation (jarvis-inbox.txt), answer with a second Claude call
+// inbox: read texts saved by the "Jarvis Inbox" automation (jarvis-inbox.txt), answer with OpenCode (Locally AI fallback)
 g = ifStart(ACTION, IS, 'inbox');
 const ibU = U(); act('is.workflow.actions.documentpicker.open', { WFGetFilePath: 'jarvis-inbox.txt', WFShowFilePicker: false, WFFileErrorIfNotFound: false, UUID: ibU });
 const gIb = ifStart(out(ibU, 'File'), HAS_VALUE);
 const ibmU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '[\\s\\S]{0,4000}$', text: tok(text(out(ibU, 'File'))), WFMatchTextCaseSensitive: false, UUID: ibmU });
 const ibcU = U(); act('is.workflow.actions.text.combine', { text: attach(out(ibmU, 'Matches')), WFTextSeparator: 'Custom', WFTextCustomSeparator: '', UUID: ibcU });
-const icU = U();
-act('com.anthropic.claude.ClaudeAppIntentsExtension', {
-  message: tok('You are a voice assistant reading my text messages to me. Answer in 1-5 short spoken sentences, plain text, no lists or markdown, no phone numbers. Language: ', D('lang'), '. Now: ', TODAY, '. Request: ', D('question'),
-    '\n\nMessages I received, oldest first, one per line as "date | sender | text". Lines "--- read ---" mark where I last asked; messages after the last marker are new/unread. If the request is for unread or new messages, only use those; if there are none, say so.\n', out(ibcU, 'Combined Text')),
-  AppIntentDescriptor: { TeamIdentifier: 'Q6L2SF6YDW', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', AppIntentIdentifier: 'ClaudeAppIntentsExtension' },
-  UUID: icU, ShowWhenRun: false,
-});
-speakAs(out(icU, 'Ask Claude'));
-act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' ', out(icU, 'Ask Claude'))), WFVariableName: 'Said' });
+const icPrompt = text('You are a voice assistant reading my text messages to me. Answer in 1-5 short spoken sentences, plain text, no lists or markdown, no phone numbers. Language: ', D('lang'), '. Now: ', TODAY, '. Request: ', D('question'),
+  '\n\nMessages I received, oldest first, one per line as "date | sender | text". Lines "--- read ---" mark where I last asked; messages after the last marker are new/unread. If the request is for unread or new messages, only use those; if there are none, say so.\n', out(ibcU, 'Combined Text'));
+const icAns = askPlainText(icPrompt);
+speakAs(text(icAns));
+act('is.workflow.actions.setvariable', { WFInput: attach(text(SAY, ' ', icAns)), WFVariableName: 'Said' });
 appendFile('jarvis-inbox.txt', text('--- read ---\n'));
 ifElse(gIb);
 speak("No messages saved yet. Set up the Jarvis Inbox automation first, it's in the readme.", 'en-US', 'com.apple.siri.natural.simone');
@@ -1700,9 +1887,20 @@ act('is.workflow.actions.documentpicker.save', { WFInput: attach(lmT), WFAskWher
 ifEnd(gLm);
 ifEnd(g);
 
-// assistant: switch the main AI ("claude", "pc", "groq" or "locally"); "pc" asks for its address and model the first time
+// assistant: switch the main AI ("opencode", "locally", "pc" or "groq"); "opencode" and "pc" ask for their server settings the first time
 g = ifStart(ACTION, IS, 'assistant');
 const asT = text(D('name'));
+const gAsOc = ifStart(asT, IS, 'opencode');
+const gNoOc2 = ifStart(variable('OcUrl'), NO_VALUE);
+const ocuU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'OpenCode server URL (for example http://your-pc:4096 or your OpenCode remote URL)', WFAskActionDefaultAnswer: 'http://YOUR-PC:4096', WFInputType: 'Text', UUID: ocuU });
+const ocpU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'OpenCode server password (OPENCODE_PASSWORD / the password printed by opencode serve)', WFInputType: 'Text', UUID: ocpU });
+act('is.workflow.actions.documentpicker.save', { WFInput: attach(text('url: ', out(ocuU, 'Provided Input'), '\npassword: ', out(ocpU, 'Provided Input'), '\n')), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-opencode.txt' });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(ocuU, 'Provided Input')), WFVariableName: 'OcUrl' });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(ocpU, 'Provided Input')), WFVariableName: 'OcPass' });
+const ocTrim2U = U(); act('is.workflow.actions.text.replace', { WFInput: tok(variable('OcUrl')), WFReplaceTextFind: '/+$', WFReplaceTextReplace: '', WFReplaceTextRegularExpression: true, UUID: ocTrim2U });
+act('is.workflow.actions.setvariable', { WFInput: attach(out(ocTrim2U, 'Updated Text')), WFVariableName: 'OcBase' });
+ifEnd(gNoOc2);
+ifEnd(gAsOc);
 const gAsPc = ifStart(asT, IS, 'pc');
 const gNoPc = ifStart(variable('PcUrl'), NO_VALUE);
 const puU = U(); act('is.workflow.actions.ask', { WFAskActionPrompt: 'Address of your model server (OpenAI-compatible chat URL, e.g. Ollama through Tailscale)', WFAskActionDefaultAnswer: 'https://YOUR-PC.YOUR-TAILNET.ts.net/v1/chat/completions', WFInputType: 'Text', UUID: puU });

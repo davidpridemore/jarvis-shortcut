@@ -37,11 +37,11 @@ files['Jarvis.shortcut'] = fs.readFileSync(signed);
 
 // the prompts, checked the same way build.js checks them
 const promptFile = promptFileName(src);
-const prompt = readSrc(promptFile), lite = readSrc('prompt.lite.txt');
-checkPromptVars(prompt, promptFile); checkPromptVars(lite, 'prompt.lite.txt');
-const info = { build: buildId, shortcut: sync.install, published: new Date().toISOString(), prompt, lite };
+const prompt = readSrc(promptFile), lite = readSrc('prompt.lite.txt'), locally = readSrc('prompt.locally.txt');
+checkPromptVars(prompt, promptFile); checkPromptVars(lite, 'prompt.lite.txt'); checkPromptVars(locally, 'prompt.locally.txt');
+const info = { build: buildId, shortcut: sync.install, published: new Date().toISOString(), prompt, lite, locally };
 files['jarvis.json'] = Buffer.from(JSON.stringify(info, null, 1));
-console.log(`prompt: src/${promptFile} (${prompt.length} chars), lite: ${lite.length} chars, build: ${buildId}`);
+console.log(`prompt: src/${promptFile} (${prompt.length} chars), lite: ${lite.length} chars, locally: ${locally.length} chars, build: ${buildId}`);
 
 // a plain ustar archive, so this needs no tar program
 const tar = Buffer.concat([...Object.entries(files).flatMap(([name, data]) => {
