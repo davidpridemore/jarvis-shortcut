@@ -1910,8 +1910,14 @@ act('is.workflow.actions.setvariable', { WFInput: attach(out(puU, 'Provided Inpu
 act('is.workflow.actions.setvariable', { WFInput: attach(out(pmU, 'Provided Input')), WFVariableName: 'PcModel' });
 ifEnd(gNoPc);
 ifEnd(gAsPc);
+// only switch to an AI the shortcut knows: a name the model invented, or one from an
+// outdated prompt (like "claude" from before the OpenCode migration), must never reach
+// jarvis-ai.txt, where it would sit as a dead first brain every later turn tries first
+const asOkU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)^(opencode|locally|pc|groq)$', text: tok(asT), WFMatchTextCaseSensitive: false, UUID: asOkU });
+const gAsOk = ifStart(out(asOkU, 'Matches'), HAS_VALUE);
 act('is.workflow.actions.setvariable', { WFInput: attach(asT), WFVariableName: 'AI' });
 act('is.workflow.actions.documentpicker.save', { WFInput: attach(asT), WFAskWhereToSave: false, WFSaveFileOverwrite: true, WFFileDestinationPath: 'jarvis-ai.txt' });
+ifEnd(gAsOk);
 ifEnd(g);
 
 // debug: "on" = say which AI answered after each reply
