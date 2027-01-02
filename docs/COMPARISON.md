@@ -22,4 +22,4 @@ and needs a paid API key.
 - Context injection: date, calendar, reminders (S-GPT) — Jarvis has it; clipboard is a candidate.
 - Web-search grounding (siri-ultra) — candidate.
 - iOS 26 **Use Model** can return a Dictionary directly and needs no key; a possible
-  alternative or fallback to the Claude app.
+  on-device alternative or fallback.

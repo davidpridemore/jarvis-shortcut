@@ -37,7 +37,7 @@ action (see "Learning from other shortcuts" in the README).
 
 ## Encodings confirmed from working shortcuts
 
-- Ask Claude: `com.anthropic.claude.ClaudeAppIntentsExtension`, parameter `message`.
+- OpenCode server: HTTP `is.workflow.actions.downloadurl` against `/api/session`, `/api/session/:id/prompt`, `/api/experimental/session/:id/wait`, and `/api/session/:id/message` with HTTP Basic auth (`opencode:<password>`).
 - Locally AI: `app.locallyai.Locally.AskLocallyIntent`, parameters `prompt`, `model`, optional `attachment`.
 - Alarm: `com.apple.mobiletimer-framework.MobileTimerIntents.MTCreateAlarmIntent`, bundle `com.apple.mobiletimer`.
 - Call: `com.apple.mobilephone.call` with `WFCallContact`. FaceTime: `com.apple.facetime.facetime` with `WFFaceTimeContact`.

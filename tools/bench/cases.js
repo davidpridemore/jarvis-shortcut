@@ -5,7 +5,7 @@
 
 // The phone fills these in from Calendar, Reminders and Weather. Made-up values, so the benchmark is shareable.
 const CONTEXT = {
-  Apps: 'Installed: Claude, Locally AI, Google Maps, Spotify, WhatsApp, Signal, Proton VPN, Groq (English + German voice)',
+  Apps: 'Installed: Locally AI, Google Maps, Spotify, WhatsApp, Signal, Proton VPN, Groq (English + German voice)',
   Machines: 'linux (Jellyfin media server); windows',
   Today: 'Friday, December 18, 2026, 9:00 AM',
   Days: ['Friday 2026-12-18', 'Saturday 2026-12-19', 'Sunday 2026-12-20', 'Monday 2026-12-21', 'Tuesday 2026-12-22', 'Wednesday 2026-12-23', 'Thursday 2026-12-24'].join('\n'),
@@ -76,8 +76,8 @@ const CASES = [
   C('uh', { action: 'stop' }),
   C('thanks, that\'s all', { action: 'stop' }),
   C('perfect, that\'s what I wanted', { action: 'say' }),
-  C('yes', { action: 'message', fields: { to: '^Max$', body: 'late' } }, 'Me: text Max I\'m running late\nClaude: To Max: I\'m running late. Send it?'),
-  C('move it to 4', { action: 'editevent', fields: { start: '^2026-12-21 16:00$' } }, 'Me: when is my dentist appointment\nClaude: Your dentist appointment is on Monday at 3 PM.'),
+  C('yes', { action: 'message', fields: { to: '^Max$', body: 'late' } }, 'Me: text Max I\'m running late\nJarvis: To Max: I\'m running late. Send it?'),
+  C('move it to 4', { action: 'editevent', fields: { start: '^2026-12-21 16:00$' } }, 'Me: when is my dentist appointment\nJarvis: Your dentist appointment is on Monday at 3 PM.'),
   C('shut down the linux box', { action: 'machine', fields: { machine: '^linux$', command: '^shutdown$' } }),
   C('shut down the media server', { action: 'machine', fields: { machine: '^linux$', command: '^jellyfin-stop$' } }),
   C('shut down the windows box', { action: 'machine', fields: { machine: '^windows$', command: '^shutdown$' } }),

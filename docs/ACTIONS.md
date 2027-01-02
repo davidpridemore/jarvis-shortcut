@@ -1,6 +1,6 @@
 # Actions
 
-Claude answers every request with one JSON object. Every reply has `action`, `say` (spoken
+The AI answers every request with one JSON object. Every reply has `action`, `say` (spoken
 first) and `lang` (`en` or `de`). The other keys depend on the action.
 
 Status:
@@ -33,8 +33,8 @@ Status:
 | `battery` | — | Speaks the battery level | Untested |
 | `playback` | command | `play`, `pause`, `next`, `previous` | Untested |
 | `shazam` | — | Recognizes the song playing and speaks title and artist | Untested |
-| `read` | source, question | Photo (`camera`) or screenshot (`screen`) → text recognition → Claude answers `question` about the text | Untested |
-| `look` | — | Opens the Claude camera | Example |
+| `read` | source, question | Photo (`camera`) or screenshot (`screen`) → text recognition → OpenCode (or Locally AI) answers `question` about the text | Untested |
+| `look` | — | Takes a photo and sends it to OpenCode (or Locally AI) to inspect and answer | Untested |
 | `camera` | — | Takes a photo and saves it | Untested |
 | `whereami` | — | Speaks your street and city | Untested |
 | `park` | — | Saves your location to `jarvis-parked.txt` in the Shortcuts folder | Untested |
@@ -48,7 +48,7 @@ Status:
 | `more` | — | "I still have more to say": Jarvis says "Go on." and treats your next message as part of the same request | Example |
 | `newlist` | name, items | Creates a Reminders list, optionally with first items (iOS 18+) | Example |
 | `removereminder` | titles, mode (remove, complete) | Deletes or checks off open reminders with those exact titles | Example |
-| `assistant` | name (claude, pc, groq, locally) | Main AI, saved in jarvis-ai.txt; the others are tried in order if its reply is unusable. "pc" asks for the server address and model once (jarvis-pc.txt) | Example |
+| `assistant` | name (opencode, locally, pc, groq) | Main AI, saved in jarvis-ai.txt; Locally AI is tried as fallback if the primary reply is unusable. "opencode" and "pc" ask for server settings once (`jarvis-opencode.txt`, `jarvis-pc.txt`) | Example |
 | `debug` | state (on, off) | Say which AI answered after each reply (jarvis-debug.txt) | Example |
 | `machine` | machine, command, find, title, year, count, pick | Runs a command on one of my computers over SSH (tools/machines); logins in jarvis-machines.txt, asked once per computer | Untested |
 | `forget` | — | Clears the conversation memory (jarvis-history.txt) | Example |
@@ -56,16 +56,16 @@ Status:
 | `directions` | place, mode | Google Maps directions | Works |
 | `map` | place | Google Maps search | Works |
 | `open` | url | Opens any link or app URL scheme | Works |
-| `chat` | — | Opens Claude voice mode | Example |
+| `chat` | — | Continues the back-and-forth voice conversation right inside Jarvis | Works |
 | `setup` | — | Asks again which apps you have | Untested |
 | `stop` | — | Ends the conversation | Works |
 
 ## Notes
 
-- **Weather** only accepts a full street address. For a bare city, the prompt tells Claude to
+- **Weather** only accepts a full street address. For a bare city, the prompt tells the AI to
   pick a central address such as city hall or the main train station.
 - **Contacts** are matched on name or nickname containing `to`. Relationship words ("my wife")
   need a line in your prompt saying how that person is saved.
 - **Smart home** has no generic action yet; `open` can open the Home app.
-- **Fallback**: if Claude's reply isn't valid JSON, the Locally AI app answers instead.
+- **Fallback**: if OpenCode's reply isn't valid JSON, the Locally AI app answers instead.
   A plain-text answer from it is read aloud.
