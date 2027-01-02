@@ -1,10 +1,10 @@
-# Jarvis — a Claude-powered voice assistant for iPhone
+# Jarvis — an OpenCode-powered voice assistant for iPhone
 
-Jarvis is an Apple Shortcut that replaces most of what you use Siri for. You speak, the
-Claude app works out what you
-want and answers with a small JSON command, and the shortcut runs that command with native iOS
+Jarvis is an Apple Shortcut that replaces most of what you use Siri for. You speak, an
+OpenCode server works out what you
+want and answers with a small JSON command (with on-device Locally AI as fallback), and the shortcut runs that command with native iOS
 actions: calls, messages, alarms, timers, weather, directions, music, phone settings and more.
-It keeps listening for follow-ups for up to 10 turns, so it feels like a conversation.
+It keeps listening for follow-ups until you say stop or stay quiet (with a safety limit of 100 turns), so it feels like a conversation.
 
 The shortcut is generated from code (`src/build.js`), so it can be built and signed on
 **Windows or Linux — no Mac needed**.
@@ -17,7 +17,7 @@ The shortcut is generated from code (`src/build.js`), so it can be built and sig
 
 | Area | Examples |
 |---|---|
-| Questions & chat | "How far is the moon?", "Let's talk" (opens Claude voice mode) |
+| Questions & chat | "How far is the moon?", "Let's talk" (continuous voice conversation) |
 | Daily summary | "Good morning", "What's my day?" (calendar, reminders, weather) |
 | Calendar & reminders | "Lunch with Sam Friday at 1", "Remind me at 5 to call mom", "Add milk to my grocery list" |
 | Notes | "Take a note: the wifi password is on the router" |
@@ -28,7 +28,7 @@ The shortcut is generated from code (`src/build.js`), so it can be built and sig
 | Navigation | "Directions to the airport", "Find a pharmacy nearby" (Google Maps) |
 | Music | "Play Amon Amarth" (Spotify), "Pause", "Next song", "What song is this?" (Shazam) |
 | Phone settings | Flashlight, volume, brightness, Do Not Disturb, Wi-Fi, Bluetooth, Low Power Mode, battery level |
-| Camera & screen | "What is this?" (Claude camera), "Read this sign", "Translate this menu", "Summarize my screen" |
+| Camera & screen | "What is this?" (snaps a photo and asks OpenCode), "Read this sign", "Translate this menu", "Summarize my screen" |
 | Apps & web | "Open Instagram", "Search the web for…" |
 | Your own AI | "Use my PC" (your own model, e.g. Ollama), "Use Groq", "Debug mode on" ([details](#bring-your-own-model)) |
 | Your computers | "Shut down the Linux box", "Scan the Jellyfin libraries", "Send my last 5 photos to Linux", "Super Mario Bros is the wrong movie, it's Gone with the Wind" ([details](#control-your-computers)) |
@@ -42,8 +42,8 @@ and garbled dictation (see [Voices and Spanish](#voices-and-spanish)).
 ## Requirements
 
 - iPhone with iOS 18 or later (Vocal Shortcuts need iOS 18).
-- The **Claude** app, signed in. Jarvis uses its "Ask Claude" Shortcuts action.
-- Optional: **Locally AI** (on-device fallback model), **Google Maps**, **Spotify**, **WhatsApp**, **Signal**, **Shazam** (built into iOS).
+- An **OpenCode** server (`opencode serve`, e.g. over Tailscale) — Jarvis asks for its URL and password on the first run and saves them in `Shortcuts/jarvis-opencode.txt`.
+- Optional: **Locally AI** (on-device fallback model, Gemma 4 E2B), **Google Maps**, **Spotify**, **WhatsApp**, **Signal**, **Shazam** (built into iOS).
 - To build: [Node.js](https://nodejs.org) 18 or later. No npm packages are needed.
 
 ## Install on your iPhone
@@ -59,9 +59,10 @@ and garbled dictation (see [Voices and Spanish](#voices-and-spanish)).
 4. Run it once by tapping it in the Shortcuts app and allow each permission it asks for.
    Tap **Always Allow** where offered so it stops asking. Replacing the shortcut with a new
    version can reset these, so expect one more round after each update.
-5. On the first run Jarvis asks **which apps you have** (Claude, Locally AI, Google Maps,
-   Spotify, WhatsApp, Signal, Proton VPN, Groq). Tick the ones installed. The answer is saved in
-   `Shortcuts/jarvis-apps.txt` in iCloud Drive. Say "setup" any time to change it.
+5. On the first run Jarvis asks **which apps you have** (Locally AI, Google Maps,
+   Spotify, WhatsApp, Signal, Proton VPN, Groq) and for your **OpenCode server URL and password**.
+   The answers are saved in `Shortcuts/jarvis-apps.txt` and `Shortcuts/jarvis-opencode.txt` in iCloud Drive.
+   Say "setup" any time to change your apps.
 
 ## Which AI answers, and app fallbacks
 
@@ -70,35 +71,70 @@ gets the same request, silently:
 
 | Say | Main AI | Prompt |
 |---|---|---|
-| **"use Claude"** (default) | Claude, through the Claude app's "Ask Claude" action (your Claude subscription) | full |
-| **"use my PC"** | your own model: Ollama, LM Studio or any OpenAI-compatible server ([setup](#bring-your-own-model)) | short |
+| **"use OpenCode"** (default) | OpenCode server (`/api/session` + `/prompt` + `/wait` + `/message`), configured in `jarvis-opencode.txt` | full |
+| **"use Locally"** | Locally AI on the phone (Gemma 4 E2B), works offline | trimmed (`src/prompt.locally.txt`) |
+| **"use my PC"** | your own OpenAI-compatible model server: Ollama, LM Studio, etc. ([setup](#bring-your-own-model)) | short |
 | **"use Groq"** | Qwen3.8 27B on Groq's free tier (needs the Groq key from setup) | short |
-| **"use Locally"** | Locally AI on the phone (Ternary Bonsai 8B), works offline | short |
 
-After the main AI, Jarvis tries the others in this order: Claude, Groq, your PC, Locally AI, skipping any
-that aren't set up. The choice is saved in `jarvis-ai.txt`. Say **"debug mode on"** to hear which AI
+By default Jarvis asks **OpenCode** first, and if its reply is empty or not valid JSON, falls back to **Locally AI**
+on the phone. The choice is saved in `jarvis-ai.txt`. Say **"debug mode on"** to hear which AI
 answered after each reply ("debug off" to stop); every turn is also logged in `jarvis-log.txt`.
 
 One limit: Shortcuts can't catch errors. A reply that is empty or not valid JSON moves on to the next AI,
-but an AI that fails outright (your PC is switched off, Claude is out of messages) stops the shortcut with
-an error. Then switch with "use Claude" or "use my PC". "Offline" is detected by asking for the phone's
-external IP address before calling Claude, so without internet Jarvis goes straight to Locally AI.
+but a server that fails outright (for example if the host is unreachable) stops the shortcut with
+an error. Then switch with "use Locally" or "use OpenCode".
+
+### OpenCode fallback model
+
+OpenCode first uses the model configured on the server. If that turn returns no text (for example,
+when the OpenCode Go 5-hour usage limit is reached), Jarvis retries the same prompt with a fallback
+model. The default fallback is `google/gemini-3.1-flash-lite`. Override it with a `fallback:` line in
+`jarvis-opencode.txt`:
+
+```
+url: http://your-pc:4096
+password: ...
+fallback: opencode/deepseek-v4.1-flash-free
+```
+
+The value must be a `provider/model` available on that OpenCode server, for example
+`google/gemini-3.1-flash-lite`, `groq/openai/gpt-oss-120b`, or
+`opencode/deepseek-v4.1-flash-free` (free while the OpenCode free quota is available).
+
+If the fallback also returns nothing, Jarvis asks Locally AI. After a failed OpenCode attempt both
+models are skipped for 15 minutes, so the following turns go straight to Locally AI instead of
+waiting on OpenCode again.
+
+### Locally AI prompt trimming
+
+Locally AI gets its own shorter template, `src/prompt.locally.txt`, plus trimmed context so the
+on-device model stays under its message limit (the full lite prompt can fail with
+"your message is too long"). On the phone it receives:
+
+- the next 4 days instead of 7
+- 3 forecast days instead of 8
+- the first 900 characters of reminders (about the next 20 items)
+- the first 500 characters of events and 300 of reminder lists
+- the last 700 characters of conversation history instead of 2,500
+
+Groq and PC models keep using `src/prompt.lite.txt`.
 
 Shortcuts can't detect installed apps by itself, so Jarvis uses your setup answer:
 
 | Situation | What happens |
 |---|---|
-| No WhatsApp / Signal | Claude is told and uses Messages instead |
+| No WhatsApp / Signal | The AI is told and uses Messages instead |
 | No Spotify | Music opens Apple Music search |
 | No Google Maps | Directions, map search and "find my car" use Apple Maps |
 | No AI reachable | Jarvis says it can't reach an assistant |
 
 ## Bring your own model
 
-Claude stays the smartest option, but your own model is free, private and has no usage limits. Jarvis
+OpenCode is the default brain, and you can also point Jarvis directly at a local model server — free, private and with no usage limits. Jarvis
 talks to any OpenAI-compatible chat API (`/v1/chat/completions`): Ollama, LM Studio, llama.cpp, vLLM,
 OpenRouter, Groq and others. Small models get `src/prompt.lite.txt`, a short version of the prompt
-(about 1,800 tokens instead of 7,000) tuned with the benchmark below.
+(about 1,800 tokens instead of 7,000) tuned with the benchmark below; Locally AI gets the even
+shorter `src/prompt.locally.txt` with trimmed context (see [Locally AI prompt trimming](#locally-ai-prompt-trimming)).
 
 **Your PC with Ollama, reachable from anywhere through Tailscale (both free):**
 
@@ -147,14 +183,13 @@ Results on an AMD Radeon RX 9070 XT (16 GB) with Ollama, December 2026:
 The /54 rows ran before the six computer commands were added, the /60 row before the three photo requests
 (gemma4:26b short passes those too).
 
-Claude isn't in the table: the Claude app's Shortcuts action has no API to benchmark against. Results for
-more models are welcome as pull requests (`tools/bench/results/`).
+Results for more models are welcome as pull requests (`tools/bench/results/`).
 
 ## Control your computers
 
 Jarvis can run a few commands on your computers with the Shortcuts action **Run Script Over SSH**,
 through Tailscale. The phone's SSH key may only run one small script on each computer, which runs a
-command from its `commands` folder by name. Claude picks the name; it can never run anything else.
+command from its `commands` folder by name. The AI picks the name; it can never run anything else.
 
 | Say | Command | Linux | Windows |
 |---|---|---|---|
@@ -193,7 +228,7 @@ command from its `commands` folder by name. Claude picks the name; it can never 
    linux: you@media-box Jellyfin media server
    windows: you@gaming-pc
    ```
-   Claude sees the names and descriptions, never the logins.
+   The AI sees the names and descriptions, never the logins.
 
 Both install scripts also set up a nightly update (4:17, and after a restart or a missed night). It installs
 only the `machines` tag, and only if that tag is signed by a key in the computer's own `allowed_signers` file
@@ -220,7 +255,7 @@ can't be reached, and Shortcuts stops Jarvis when the connection fails.
 ## Test every action on your phone: Jarvis Test
 
 `Jarvis Test.shortcut` is a second shortcut built from the same code. Instead of listening and
-asking Claude, it shows a list of 45 ready-made commands (the exact JSON Claude would send) and
+asking OpenCode, it shows a list of 45 ready-made commands (the exact JSON the AI would send) and
 runs whichever you pick, then shows the list again. It first asks for a contact name to use for
 the call and message tests.
 
@@ -289,27 +324,30 @@ secrets out of the prompt.
   the default voice for German).
 - Calls prefer a mobile number using a pattern for **German** mobile numbers
   (`015x`/`016x`/`017x`). Change the regex in `src/build.js` for other countries.
-- The on-device fallback model (Locally AI, Qwen 3.5 2B) is set in `src/build.js`.
+- The on-device fallback model (Locally AI, Gemma 4 E2B) is set in `src/build.js` (`LOCALLY_MODEL`); its prompt is `src/prompt.locally.txt`.
 
 ## How it works
 
 1. Before listening, the shortcut gathers context: today's date, the next 7 days, upcoming
    calendar events, open reminders, current weather and forecast.
 2. It dictates what you say and sends it, with that context and the conversation so far, to
-   Claude with the instructions in `src/prompt.txt`.
-3. Claude replies with one JSON object, e.g.
+   your OpenCode server with the instructions in `src/prompt.txt`.
+3. OpenCode replies with one JSON object, e.g.
    `{"action":"timer","seconds":"600","say":"Ten minutes, starting now.","lang":"en"}`.
 4. The shortcut speaks `say`, then runs the branch for `action`.
-5. If Claude's reply is empty or not valid JSON, it asks the on-device Locally AI model
-   instead. If Claude fails outright (for example with no internet), Shortcuts stops the run;
-   there is no way to catch that error inside a shortcut.
+5. If OpenCode's default model returns no text, Jarvis retries with the fallback model from
+   `jarvis-opencode.txt` (default `google/gemini-3.1-flash-lite`). If that also returns nothing,
+   it asks the on-device Locally AI model with `src/prompt.locally.txt` and trimmed context. If the
+   server request fails outright (for example when unreachable), Shortcuts stops the run; there is
+   no way to catch that error inside a shortcut.
 
 ## Project layout
 
 ```
 src/build.js        generates the shortcut (actions, branches, validation, XML plist)
-src/prompt.txt      instructions sent to Claude (public template)
+src/prompt.txt      instructions sent to the AI (public template)
 src/prompt.lite.txt short version of the prompt for small or rate-limited models
+src/prompt.locally.txt trimmed prompt for Locally AI on the phone
 tools/bench/        benchmark: how well a model runs Jarvis (cases, script, results)
 tools/machines/     scripts that let Jarvis run commands on your Linux and Windows computers
 tools/sign.js       signs a plist through the Cherri Playground
