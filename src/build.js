@@ -1757,6 +1757,13 @@ if (fs.existsSync(fzSeedFile)) {
   }
 }
 const gWk = ifStart(text(D('command')), IS, 'wake');
+// the box's answer as text. Shortcuts gets it as a file called "hosts" with no extension, and the text of such a file is
+// just its name, so every check on it failed. Named .txt, its contents are read.
+const fzText = uuid => {
+  const nU = U(); act('is.workflow.actions.setitemname', { WFInput: attach(out(uuid, 'Contents of URL')), WFName: 'hosts.txt', UUID: nU });
+  const tU = U(); act('is.workflow.actions.detect.text', { WFInput: attach(out(nU, 'Renamed Item')), UUID: tU });
+  return text(out(tU, 'Text'));
+};
 // what the box knows about the computer with the address in FzMac, as text (see fzActive below)
 const fzHostEntry = baseT => {
   const qBody = text('<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:GetSpecificHostEntry xmlns:u="urn:dslforum-org:service:Hosts:1"><NewMACAddress>', variable('FzMac'), '</NewMACAddress></u:GetSpecificHostEntry></s:Body></s:Envelope>');
@@ -1764,9 +1771,7 @@ const fzHostEntry = baseT => {
     WFURL: tok(text(baseT, '/upnp/control/hosts')), WFHTTPMethod: 'POST', WFHTTPBodyType: 'File', WFRequestVariable: attach(qBody),
     WFHTTPHeaders: dictField([['Content-Type', tok('text/xml; charset="utf-8"')], ['SOAPACTION', tok('"urn:dslforum-org:service:Hosts:1#GetSpecificHostEntry"')]]),
     ShowWhenRun: false, UUID: qU });
-  // the answer may come back as a file, so read its text first
-  const qtU = U(); act('is.workflow.actions.detect.text', { WFInput: attach(out(qU, 'Contents of URL')), UUID: qtU });
-  return text(out(qtU, 'Text'));
+  return fzText(qU);
 };
 const fzMatch = (t, re) => { const u = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: re, text: tok(t), WFMatchTextCaseSensitive: false, UUID: u }); return out(u, 'Matches'); };
 // no settings yet (public builds, or a phone set up before this): ask once whether there's a FRITZ!Box at all,
@@ -1830,9 +1835,8 @@ const fzRU = U(); act('is.workflow.actions.downloadurl', {
   WFHTTPHeaders: dictField([['Content-Type', tok('text/xml; charset="utf-8"')], ['SOAPACTION', tok('"urn:dslforum-org:service:Hosts:1#X_AVM-DE_WakeOnLANByMACAddress"')]]),
   ShowWhenRun: false, UUID: fzRU });
 markAnswered('fritzbox');
-const fzResT = text(out(fzRU, 'Contents of URL'));
-// success unless the box sent a SOAP fault or refused the login: Shortcuts may hand back the answer as a file
-// (its text is then just "hosts"), so don't look for the success element
+const fzResT = fzText(fzRU);
+// success unless the box sent a SOAP fault or refused the login
 const fzFailU = U(); act('is.workflow.actions.text.match', { WFMatchTextPattern: '(?i)errorCode|Fault>|Unauthorized|Forbidden', text: tok(fzResT), WFMatchTextCaseSensitive: false, UUID: fzFailU });
 const gOk = ifStart(out(fzFailU, 'Matches'), HAS_VALUE);
 // the box's own error (errorDescription in its SOAP fault), else the start of what it sent
@@ -1849,7 +1853,10 @@ speak(fzOkT, 'en-US', 'com.apple.siri.natural.simone');
 // then say whether it came on: the box's host list has an "active" flag per network address (Hosts:1 GetSpecificHostEntry,
 // no login on the home network; asking by IP address needs one). A computer that was just shut down may still be listed
 // as active for a short while, so a computer that's active right away gets its own answer.
-const fzActive = () => fzMatch(fzHostEntry(out(fzBaseU, 'Updated Text')), '<NewActive>\\s*1\\s*<');
+const fzActive = () => {
+  act('is.workflow.actions.setvariable', { WFInput: attach(fzHostEntry(out(fzBaseU, 'Updated Text'))), WFVariableName: 'FzEntry' });
+  return fzMatch(text(variable('FzEntry')), '<NewActive>\\s*1\\s*<');
+};
 act('is.workflow.actions.setvariable', { WFInput: attach(text('')), WFVariableName: 'FzUp' });
 const gFzWas = ifStart(fzActive(), HAS_VALUE);
 act('is.workflow.actions.setvariable', { WFInput: attach(text('was')), WFVariableName: 'FzUp' });
@@ -1877,9 +1884,17 @@ const fzWasT = text(D('value'), " still looks on. If it's shutting down, ask me 
 speak(fzWasT, 'en-US', 'com.apple.siri.natural.simone');
 act('is.workflow.actions.setvariable', { WFInput: attach(text(fzOkT, ' ', fzWasT)), WFVariableName: 'Said' });
 ifElse(gFzWasOn);
+logLine('Wake: ', D('value'), ' not seen on, the last answer was: ', variable('FzEntry'));
+// only a clear "not active" means it hasn't come on; any other answer says nothing about the computer
+const gFzOff = ifStart(fzMatch(text(variable('FzEntry')), '<NewActive>\\s*0\\s*<'), HAS_VALUE);
 const fzNotT = text(D('value'), " hasn't come on after three minutes. It may be unplugged, or its wake setting may be off.");
 speak(fzNotT, 'en-US', 'com.apple.siri.natural.simone');
 act('is.workflow.actions.setvariable', { WFInput: attach(text(fzOkT, ' ', fzNotT)), WFVariableName: 'Said' });
+ifElse(gFzOff);
+const fzUnkT = text("I couldn't check whether ", D('value'), ' came on.');
+speak(fzUnkT, 'en-US', 'com.apple.siri.natural.simone');
+act('is.workflow.actions.setvariable', { WFInput: attach(text(fzOkT, ' ', fzUnkT)), WFVariableName: 'Said' });
+ifEnd(gFzOff);
 ifEnd(gFzWasOn);
 ifEnd(gFzIsUp);
 ifEnd(gOk);
